@@ -6530,6 +6530,18 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "Check-in quota threshold": "Порог квоты отметки",
+    "Users can check in only when their quota is below this value": "Пользователи могут отмечаться только при квоте ниже этого значения",
+    "Check-in timezone": "Часовой пояс отметки",
+    "IANA timezone used to determine the check-in date": "Часовой пояс IANA для определения даты отметки",
+    "Quota threshold reached": "Достигнут порог квоты",
+    "Your quota must be below the check-in threshold": "Ваша квота должна быть ниже порога отметки",
+    "Verify Discord server membership": "Проверять членство на сервере Discord",
+    "Require membership in the configured Discord server": "Требовать членство на настроенном сервере Discord",
+    "Required Discord server ID": "ID требуемого сервера Discord",
+    "Required Discord role IDs": "ID требуемых ролей Discord",
+    "Comma-separated; any matching role is accepted": "Через запятую; достаточно любой подходящей роли",
+    "Leave empty to require server membership only": "Оставьте пустым, чтобы требовать только членство на сервере"
   }
 }

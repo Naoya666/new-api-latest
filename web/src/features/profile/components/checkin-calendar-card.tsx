@@ -121,6 +121,7 @@ export function CheckinCalendarCard({
   }, [])
 
   const checkedToday = checkinData?.stats?.checked_in_today === true
+  const canCheckin = checkinData?.can_checkin !== false
   const todayAward = checkinRecordsMap[todayString]
 
   useEffect(() => {
@@ -249,6 +250,8 @@ export function CheckinCalendarCard({
     checkinButtonLabel = t('Loading...')
   } else if (checkedToday) {
     checkinButtonLabel = t('Checked in')
+  } else if (!canCheckin) {
+    checkinButtonLabel = t('Quota threshold reached')
   }
 
   return (
@@ -326,7 +329,12 @@ export function CheckinCalendarCard({
             </button>
             <Button
               onClick={() => doCheckin()}
-              disabled={checkinLoading || checkedToday}
+              disabled={checkinLoading || checkedToday || !canCheckin}
+              title={
+                !canCheckin
+                  ? t('Your quota must be below the check-in threshold')
+                  : undefined
+              }
               size='sm'
               className='w-full shrink-0 sm:w-auto'
             >

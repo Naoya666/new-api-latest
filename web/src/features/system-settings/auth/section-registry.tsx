@@ -55,6 +55,10 @@ const AUTH_SECTIONS = [
           'discord.enabled': settings['discord.enabled'],
           'discord.client_id': settings['discord.client_id'],
           'discord.client_secret': settings['discord.client_secret'],
+          'discord.guild_verify_enabled':
+            settings['discord.guild_verify_enabled'],
+          'discord.required_guild_id': settings['discord.required_guild_id'],
+          'discord.required_role_ids': settings['discord.required_role_ids'],
           'oidc.enabled': settings['oidc.enabled'],
           'oidc.display_name': settings['oidc.display_name'],
           'oidc.client_id': settings['oidc.client_id'],

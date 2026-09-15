@@ -6530,6 +6530,18 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V 4",
-    "Zoom": "ズーム"
+    "Zoom": "ズーム",
+    "Check-in quota threshold": "チェックインクォータしきい値",
+    "Users can check in only when their quota is below this value": "クォータがこの値未満の場合のみチェックインできます",
+    "Check-in timezone": "チェックインタイムゾーン",
+    "IANA timezone used to determine the check-in date": "チェックイン日付の判定に使用する IANA タイムゾーン",
+    "Quota threshold reached": "クォータしきい値に達しました",
+    "Your quota must be below the check-in threshold": "クォータはチェックインしきい値未満である必要があります",
+    "Verify Discord server membership": "Discord サーバー参加を確認",
+    "Require membership in the configured Discord server": "設定された Discord サーバーへの参加を必須にする",
+    "Required Discord server ID": "必須 Discord サーバー ID",
+    "Required Discord role IDs": "必須 Discord ロール ID",
+    "Comma-separated; any matching role is accepted": "カンマ区切り。いずれかのロール一致で許可されます",
+    "Leave empty to require server membership only": "サーバー参加のみを必須にする場合は空欄にします"
   }
 }

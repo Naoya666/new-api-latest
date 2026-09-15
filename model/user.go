@@ -938,8 +938,8 @@ func (user *User) ClearBinding(bindingType string) error {
 		if err := tx.Model(&User{}).Where("id = ?", user.Id).Update(column, "").Error; err != nil {
 			return err
 		}
-		if bindingType == ExternalIdentityProviderTelegram {
-			return ReleaseExternalIdentityWithTx(tx, ExternalIdentityProviderTelegram, user.Id)
+		if bindingType == ExternalIdentityProviderTelegram || bindingType == ExternalIdentityProviderDiscord {
+			return ReleaseExternalIdentityWithTx(tx, bindingType, user.Id)
 		}
 		return nil
 	}); err != nil {
@@ -1118,8 +1118,7 @@ func (user *User) FillUserByDiscordId() error {
 	if user.DiscordId == "" {
 		return errors.New("discord id 为空！")
 	}
-	DB.Where(User{DiscordId: user.DiscordId}).First(user)
-	return nil
+	return DB.Unscoped().Where(User{DiscordId: user.DiscordId}).First(user).Error
 }
 
 func (user *User) FillUserByOidcId() error {
@@ -1182,7 +1181,8 @@ func IsGitHubIdAlreadyTaken(githubId string) bool {
 }
 
 func IsDiscordIdAlreadyTaken(discordId string) bool {
-	return DB.Unscoped().Where("discord_id = ?", discordId).Find(&User{}).RowsAffected == 1
+	var count int64
+	return DB.Unscoped().Model(&User{}).Where("discord_id = ?", discordId).Count(&count).Error == nil && count > 0
 }
 
 func IsOidcIdAlreadyTaken(oidcId string) bool {

@@ -6530,6 +6530,18 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "Check-in quota threshold": "Seuil de quota de pointage",
+    "Users can check in only when their quota is below this value": "Les utilisateurs ne peuvent pointer que si leur quota est inférieur à cette valeur",
+    "Check-in timezone": "Fuseau horaire du pointage",
+    "IANA timezone used to determine the check-in date": "Fuseau horaire IANA utilisé pour déterminer la date du pointage",
+    "Quota threshold reached": "Seuil de quota atteint",
+    "Your quota must be below the check-in threshold": "Votre quota doit être inférieur au seuil de pointage",
+    "Verify Discord server membership": "Vérifier l’adhésion au serveur Discord",
+    "Require membership in the configured Discord server": "Exiger l’adhésion au serveur Discord configuré",
+    "Required Discord server ID": "ID du serveur Discord requis",
+    "Required Discord role IDs": "ID des rôles Discord requis",
+    "Comma-separated; any matching role is accepted": "Séparés par des virgules ; tout rôle correspondant est accepté",
+    "Leave empty to require server membership only": "Laisser vide pour exiger uniquement l’adhésion au serveur"
   }
 }

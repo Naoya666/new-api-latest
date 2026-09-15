@@ -2,13 +2,14 @@ package oauth
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
@@ -38,6 +39,18 @@ type discordUser struct {
 	Name string `json:"global_name"`
 }
 
+type discordGuildMember struct {
+	Pending bool     `json:"pending"`
+	Roles   []string `json:"roles"`
+}
+
+const discordResponseBodyLimit = 1 << 20
+
+var (
+	discordAPIBaseURL = "https://discord.com/api/v10"
+	discordHTTPClient = &http.Client{Timeout: 5 * time.Second}
+)
+
 func (p *DiscordProvider) GetName() string {
 	return "Discord"
 }
@@ -52,7 +65,7 @@ func (p *DiscordProvider) ExchangeToken(ctx context.Context, code string, c *gin
 	}
 
 	settings := system_setting.GetDiscordSettings()
-	redirectUri := fmt.Sprintf("%s/oauth/discord", system_setting.ServerAddress)
+	redirectUri := fmt.Sprintf("%s/oauth/discord", strings.TrimRight(system_setting.ServerAddress, "/"))
 	values := url.Values{}
 	values.Set("client_id", settings.ClientId)
 	values.Set("client_secret", settings.ClientSecret)
@@ -62,17 +75,14 @@ func (p *DiscordProvider) ExchangeToken(ctx context.Context, code string, c *gin
 
 	logger.LogDebug(ctx, "[OAuth-Discord] ExchangeToken: redirect_uri=%s", redirectUri)
 
-	req, err := http.NewRequestWithContext(ctx, "POST", "https://discord.com/api/v10/oauth2/token", strings.NewReader(values.Encode()))
+	req, err := http.NewRequestWithContext(ctx, "POST", discordAPIBaseURL+"/oauth2/token", strings.NewReader(values.Encode()))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 
-	client := http.Client{
-		Timeout: 5 * time.Second,
-	}
-	res, err := client.Do(req)
+	res, err := discordHTTPClient.Do(req)
 	if err != nil {
 		logger.LogError(ctx, fmt.Sprintf("[OAuth-Discord] ExchangeToken error: %s", err.Error()))
 		return nil, NewOAuthErrorWithRaw(i18n.MsgOAuthConnectFailed, map[string]any{"Provider": "Discord"}, err.Error())
@@ -81,8 +91,11 @@ func (p *DiscordProvider) ExchangeToken(ctx context.Context, code string, c *gin
 
 	logger.LogDebug(ctx, "[OAuth-Discord] ExchangeToken response status: %d", res.StatusCode)
 
+	if res.StatusCode != http.StatusOK {
+		return nil, NewOAuthErrorWithRaw(i18n.MsgOAuthTokenFailed, map[string]any{"Provider": "Discord"}, fmt.Sprintf("status %d", res.StatusCode))
+	}
 	var discordResponse discordOAuthResponse
-	err = json.NewDecoder(res.Body).Decode(&discordResponse)
+	err = common.DecodeJson(io.LimitReader(res.Body, discordResponseBodyLimit), &discordResponse)
 	if err != nil {
 		logger.LogError(ctx, fmt.Sprintf("[OAuth-Discord] ExchangeToken decode error: %s", err.Error()))
 		return nil, err
@@ -108,16 +121,13 @@ func (p *DiscordProvider) ExchangeToken(ctx context.Context, code string, c *gin
 func (p *DiscordProvider) GetUserInfo(ctx context.Context, token *OAuthToken) (*OAuthUser, error) {
 	logger.LogDebug(ctx, "[OAuth-Discord] GetUserInfo: fetching user info")
 
-	req, err := http.NewRequestWithContext(ctx, "GET", "https://discord.com/api/v10/users/@me", nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", discordAPIBaseURL+"/users/@me", nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 
-	client := http.Client{
-		Timeout: 5 * time.Second,
-	}
-	res, err := client.Do(req)
+	res, err := discordHTTPClient.Do(req)
 	if err != nil {
 		logger.LogError(ctx, fmt.Sprintf("[OAuth-Discord] GetUserInfo error: %s", err.Error()))
 		return nil, NewOAuthErrorWithRaw(i18n.MsgOAuthConnectFailed, map[string]any{"Provider": "Discord"}, err.Error())
@@ -132,7 +142,7 @@ func (p *DiscordProvider) GetUserInfo(ctx context.Context, token *OAuthToken) (*
 	}
 
 	var discordUser discordUser
-	err = json.NewDecoder(res.Body).Decode(&discordUser)
+	err = common.DecodeJson(io.LimitReader(res.Body, discordResponseBodyLimit), &discordUser)
 	if err != nil {
 		logger.LogError(ctx, fmt.Sprintf("[OAuth-Discord] GetUserInfo decode error: %s", err.Error()))
 		return nil, err
@@ -150,6 +160,62 @@ func (p *DiscordProvider) GetUserInfo(ctx context.Context, token *OAuthToken) (*
 		Username:       discordUser.ID,
 		DisplayName:    discordUser.Name,
 	}, nil
+}
+
+func (p *DiscordProvider) VerifyAccess(ctx context.Context, token *OAuthToken, _ *OAuthUser, _ string) error {
+	settings := *system_setting.GetDiscordSettings()
+	if !settings.GuildVerifyEnabled {
+		return nil
+	}
+	if err := settings.Validate(); err != nil {
+		logger.LogError(ctx, "[OAuth-Discord] invalid guild verification configuration")
+		return NewOAuthError(i18n.MsgOAuthConnectFailed, map[string]any{"Provider": "Discord"})
+	}
+	if token == nil || token.AccessToken == "" {
+		return NewOAuthError(i18n.MsgOAuthTokenFailed, map[string]any{"Provider": "Discord"})
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, discordAPIBaseURL+"/users/@me/guilds/"+settings.RequiredGuildId+"/member", nil)
+	if err != nil {
+		return NewOAuthError(i18n.MsgOAuthConnectFailed, map[string]any{"Provider": "Discord"})
+	}
+	req.Header.Set("Authorization", "Bearer "+token.AccessToken)
+	res, err := discordHTTPClient.Do(req)
+	if err != nil {
+		logger.LogError(ctx, "[OAuth-Discord] guild membership request failed")
+		return NewOAuthError(i18n.MsgOAuthConnectFailed, map[string]any{"Provider": "Discord"})
+	}
+	defer res.Body.Close()
+	if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden || res.StatusCode == http.StatusNotFound {
+		return &AccessDeniedError{Message: "Discord server membership requirements are not met."}
+	}
+	if res.StatusCode != http.StatusOK {
+		logger.LogError(ctx, fmt.Sprintf("[OAuth-Discord] guild membership response status=%d", res.StatusCode))
+		return NewOAuthError(i18n.MsgOAuthConnectFailed, map[string]any{"Provider": "Discord"})
+	}
+	var member discordGuildMember
+	if err := common.DecodeJson(io.LimitReader(res.Body, discordResponseBodyLimit), &member); err != nil {
+		return NewOAuthError(i18n.MsgOAuthConnectFailed, map[string]any{"Provider": "Discord"})
+	}
+	if member.Pending {
+		return &AccessDeniedError{Message: "Complete the Discord server membership screening before continuing."}
+	}
+	_, requiredRoles, err := system_setting.NormalizeDiscordSnowflakes(settings.RequiredRoleIds)
+	if err != nil {
+		return NewOAuthError(i18n.MsgOAuthConnectFailed, map[string]any{"Provider": "Discord"})
+	}
+	if len(requiredRoles) == 0 {
+		return nil
+	}
+	memberRoles := make(map[string]struct{}, len(member.Roles))
+	for _, role := range member.Roles {
+		memberRoles[role] = struct{}{}
+	}
+	for _, role := range requiredRoles {
+		if _, ok := memberRoles[role]; ok {
+			return nil
+		}
+	}
+	return &AccessDeniedError{Message: "Discord role requirements are not met."}
 }
 
 func (p *DiscordProvider) IsUserIDTaken(providerUserID string) bool {

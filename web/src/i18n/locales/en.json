@@ -6530,6 +6530,18 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "Check-in quota threshold": "Check-in quota threshold",
+    "Users can check in only when their quota is below this value": "Users can check in only when their quota is below this value",
+    "Check-in timezone": "Check-in timezone",
+    "IANA timezone used to determine the check-in date": "IANA timezone used to determine the check-in date",
+    "Quota threshold reached": "Quota threshold reached",
+    "Your quota must be below the check-in threshold": "Your quota must be below the check-in threshold",
+    "Verify Discord server membership": "Verify Discord server membership",
+    "Require membership in the configured Discord server": "Require membership in the configured Discord server",
+    "Required Discord server ID": "Required Discord server ID",
+    "Required Discord role IDs": "Required Discord role IDs",
+    "Comma-separated; any matching role is accepted": "Comma-separated; any matching role is accepted",
+    "Leave empty to require server membership only": "Leave empty to require server membership only"
   }
 }

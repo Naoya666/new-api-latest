@@ -6530,6 +6530,18 @@
     "Zhipu": "智譜",
     "Zhipu GLM": "智譜GLM",
     "Zhipu V4": "智譜 V4",
-    "Zoom": "縮放"
+    "Zoom": "縮放",
+    "Check-in quota threshold": "簽到額度閾值",
+    "Users can check in only when their quota is below this value": "僅當使用者額度低於此值時才可簽到",
+    "Check-in timezone": "簽到時區",
+    "IANA timezone used to determine the check-in date": "用於確定簽到日期的 IANA 時區",
+    "Quota threshold reached": "已達到額度閾值",
+    "Your quota must be below the check-in threshold": "目前額度必須低於簽到閾值",
+    "Verify Discord server membership": "驗證 Discord 伺服器成員身分",
+    "Require membership in the configured Discord server": "要求使用者加入指定的 Discord 伺服器",
+    "Required Discord server ID": "指定 Discord 伺服器 ID",
+    "Required Discord role IDs": "指定 Discord 身分組 ID",
+    "Comma-separated; any matching role is accepted": "使用逗號分隔，符合任一身分組即可",
+    "Leave empty to require server membership only": "留空則僅要求伺服器成員身分"
   }
 }

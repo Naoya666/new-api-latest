@@ -40,3 +40,9 @@ type Provider interface {
 	// (e.g. the user_oauth_bindings table) return an empty string.
 	ProviderUserIDColumn() string
 }
+
+// AccessVerifier is an optional provider capability for server-side admission
+// checks after identity retrieval and before any login or binding is committed.
+type AccessVerifier interface {
+	VerifyAccess(ctx context.Context, token *OAuthToken, user *OAuthUser, intent string) error
+}

@@ -107,6 +107,8 @@ const defaultBillingSettings: BillingSettings = {
   'checkin_setting.enabled': false,
   'checkin_setting.min_quota': 1000,
   'checkin_setting.max_quota': 10000,
+  'checkin_setting.quota_threshold': 1000000,
+  'checkin_setting.timezone': 'Asia/Shanghai',
 }
 
 export function BillingSettings() {

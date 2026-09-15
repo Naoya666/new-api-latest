@@ -235,6 +235,45 @@ func UpdateOption(c *gin.Context) {
 			})
 			return
 		}
+	case "discord.guild_verify_enabled", "discord.required_guild_id", "discord.required_role_ids":
+		settings := *system_setting.GetDiscordSettings()
+		switch option.Key {
+		case "discord.guild_verify_enabled":
+			settings.GuildVerifyEnabled, err = strconv.ParseBool(option.Value.(string))
+		case "discord.required_guild_id":
+			settings.RequiredGuildId = strings.TrimSpace(option.Value.(string))
+			option.Value = settings.RequiredGuildId
+		case "discord.required_role_ids":
+			settings.RequiredRoleIds, _, err = system_setting.NormalizeDiscordSnowflakes(option.Value.(string))
+			option.Value = settings.RequiredRoleIds
+		}
+		if err == nil {
+			err = settings.Validate()
+		}
+		if err != nil {
+			common.ApiErrorMsg(c, err.Error())
+			return
+		}
+	case "checkin_setting.min_quota", "checkin_setting.max_quota":
+		value, parseErr := strconv.Atoi(option.Value.(string))
+		if parseErr != nil || value < 0 {
+			common.ApiErrorMsg(c, "check-in quota must be a non-negative integer")
+			return
+		}
+	case "checkin_setting.quota_threshold":
+		value, parseErr := strconv.Atoi(option.Value.(string))
+		if parseErr != nil || value <= 0 {
+			common.ApiErrorMsg(c, "check-in quota threshold must be greater than zero")
+			return
+		}
+	case "checkin_setting.timezone":
+		settings := *operation_setting.GetCheckinSetting()
+		settings.Timezone = strings.TrimSpace(option.Value.(string))
+		option.Value = settings.Timezone
+		if err := settings.Validate(); err != nil {
+			common.ApiErrorMsg(c, err.Error())
+			return
+		}
 	case "oidc.enabled":
 		if option.Value == "true" && system_setting.GetOIDCSettings().ClientId == "" {
 			c.JSON(http.StatusOK, gin.H{

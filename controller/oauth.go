@@ -20,6 +20,10 @@ import (
 )
 
 const oauthAuthFlowTTL = 10 * time.Minute
+const (
+	oauthFlowSessionCookie     = "oauth_flow_session"
+	oauthFlowSessionCookiePath = "/api/oauth"
+)
 
 type oauthStateRequest struct {
 	Provider string          `json:"provider"`
@@ -64,6 +68,14 @@ func GenerateOAuthCode(c *gin.Context) {
 	sessionID := ""
 	flowPayload := oauthFlowPayload{AffiliateCode: request.Aff}
 	bindingStarted := false
+	if request.Intent == model.AuthFlowIntentLogin && request.Provider == model.ExternalIdentityProviderDiscord {
+		flowSession, err := common.GenerateRandomCharsKey(48)
+		if err != nil {
+			writeSecurityOperationError(c, err)
+			return
+		}
+		sessionID = flowSession
+	}
 	if request.Provider == "telegram" {
 		telegramFlow, err := oauth.NewTelegramOAuthFlow()
 		if err != nil {
@@ -130,6 +142,9 @@ func GenerateOAuthCode(c *gin.Context) {
 		writeSecurityOperationError(c, err)
 		return
 	}
+	if request.Intent == model.AuthFlowIntentLogin && request.Provider == model.ExternalIdentityProviderDiscord {
+		http.SetCookie(c.Writer, &http.Cookie{Name: oauthFlowSessionCookie, Value: sessionID, Path: oauthFlowSessionCookiePath, MaxAge: int(oauthAuthFlowTTL.Seconds()), HttpOnly: true, Secure: common.SessionCookieSecure, SameSite: http.SameSiteLaxMode})
+	}
 	bindingStarted = request.Intent == model.AuthFlowIntentBind
 	data := gin.H{"flow_token": state, "expires_at": expiresAt.Unix()}
 	if flowPayload.Telegram != nil {
@@ -172,6 +187,15 @@ func HandleOAuth(c *gin.Context) {
 		Purpose:  model.AuthFlowPurposeOAuth,
 		Provider: providerName,
 		Intent:   pendingFlow.Intent,
+	}
+	if pendingFlow.Intent == model.AuthFlowIntentLogin && pendingFlow.SessionId != "" {
+		flowSession, cookieErr := c.Cookie(oauthFlowSessionCookie)
+		if cookieErr != nil || flowSession != pendingFlow.SessionId {
+			c.JSON(http.StatusForbidden, gin.H{"success": false, "message": i18n.T(c, i18n.MsgOAuthStateInvalid)})
+			return
+		}
+		consumeMatch.SessionId = flowSession
+		defer http.SetCookie(c.Writer, &http.Cookie{Name: oauthFlowSessionCookie, Path: oauthFlowSessionCookiePath, MaxAge: -1, HttpOnly: true, Secure: common.SessionCookieSecure, SameSite: http.SameSiteLaxMode})
 	}
 	bindSucceeded, notificationFailed := false, false
 	if pendingFlow.Intent == model.AuthFlowIntentBind {
@@ -262,6 +286,7 @@ func HandleOAuth(c *gin.Context) {
 	code := c.Query("code")
 	token, err := provider.ExchangeToken(c.Request.Context(), code, c)
 	if err != nil {
+		_, _ = model.ConsumeAuthFlow(state, consumeMatch)
 		if providerName == "telegram" {
 			writeSecurityOperationError(c, err)
 			return
@@ -273,12 +298,20 @@ func HandleOAuth(c *gin.Context) {
 	// 6. Get user info
 	oauthUser, err := provider.GetUserInfo(c.Request.Context(), token)
 	if err != nil {
+		_, _ = model.ConsumeAuthFlow(state, consumeMatch)
 		if providerName == "telegram" {
 			writeSecurityOperationError(c, err)
 			return
 		}
 		handleOAuthError(c, err)
 		return
+	}
+	if verifier, ok := provider.(oauth.AccessVerifier); ok {
+		if err := verifier.VerifyAccess(c.Request.Context(), token, oauthUser, pendingFlow.Intent); err != nil {
+			_, _ = model.ConsumeAuthFlow(state, consumeMatch)
+			handleOAuthError(c, err)
+			return
+		}
 	}
 	if pendingFlow.Intent == model.AuthFlowIntentBind {
 		bindSucceeded, notificationFailed = handleOAuthBind(c, providerName, provider, oauthUser, pendingFlow, state, consumeMatch)
@@ -373,7 +406,7 @@ func handleOAuthBind(c *gin.Context, providerName string, provider oauth.Provide
 		writeSecurityOperationError(c, err)
 		return false, false
 	}
-	if provider.IsUserIDTaken(oauthUser.ProviderUserID) {
+	if providerName != model.ExternalIdentityProviderDiscord && provider.IsUserIDTaken(oauthUser.ProviderUserID) {
 		common.ApiErrorI18n(c, i18n.MsgOAuthAlreadyBound, providerParams(provider.GetName()))
 		return false, false
 	}
@@ -384,6 +417,9 @@ func handleOAuthBind(c *gin.Context, providerName string, provider oauth.Provide
 	_, err = model.ConsumeAuthFlowWithAction(state, match, func(tx *gorm.DB, _ *model.AuthFlow) error {
 		if providerName == "telegram" {
 			return model.BindTelegramForSessionWithTx(tx, identity, oauthUser.ProviderUserID)
+		}
+		if providerName == model.ExternalIdentityProviderDiscord {
+			return model.BindDiscordForSessionWithTx(tx, identity, oauthUser.ProviderUserID)
 		}
 		if custom, ok := provider.(*oauth.GenericOAuthProvider); ok {
 			return model.UpdateUserOAuthBindingForSessionWithTx(tx, identity, custom.GetProviderId(), oauthUser.ProviderUserID)
@@ -422,7 +458,7 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 			return nil, err
 		}
 		// Check if user has been deleted
-		if user.Id == 0 {
+		if user.Id == 0 || user.DeletedAt.Valid {
 			return nil, &OAuthUserDeletedError{}
 		}
 		return user, nil
@@ -536,6 +572,11 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 				"telegram_id": user.TelegramId,
 			}).Error; err != nil {
 				return err
+			}
+			if provider.ProviderUserIDColumn() == "discord_id" {
+				if err := model.ClaimExternalIdentityWithTx(tx, model.ExternalIdentityProviderDiscord, oauthUser.ProviderUserID, user.Id); err != nil {
+					return err
+				}
 			}
 
 			return nil

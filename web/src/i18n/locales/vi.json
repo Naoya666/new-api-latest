@@ -6530,6 +6530,18 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "Check-in quota threshold": "Ngưỡng hạn mức điểm danh",
+    "Users can check in only when their quota is below this value": "Người dùng chỉ có thể điểm danh khi hạn mức thấp hơn giá trị này",
+    "Check-in timezone": "Múi giờ điểm danh",
+    "IANA timezone used to determine the check-in date": "Múi giờ IANA dùng để xác định ngày điểm danh",
+    "Quota threshold reached": "Đã đạt ngưỡng hạn mức",
+    "Your quota must be below the check-in threshold": "Hạn mức phải thấp hơn ngưỡng điểm danh",
+    "Verify Discord server membership": "Xác minh thành viên máy chủ Discord",
+    "Require membership in the configured Discord server": "Yêu cầu tham gia máy chủ Discord đã cấu hình",
+    "Required Discord server ID": "ID máy chủ Discord bắt buộc",
+    "Required Discord role IDs": "ID vai trò Discord bắt buộc",
+    "Comma-separated; any matching role is accepted": "Phân cách bằng dấu phẩy; chỉ cần khớp một vai trò",
+    "Leave empty to require server membership only": "Để trống nếu chỉ yêu cầu thành viên máy chủ"
   }
 }

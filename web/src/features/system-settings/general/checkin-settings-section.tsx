@@ -43,11 +43,18 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 
-const schema = z.object({
-  enabled: z.boolean(),
-  minQuota: z.coerce.number().int().min(0),
-  maxQuota: z.coerce.number().int().min(0),
-})
+const schema = z
+  .object({
+    enabled: z.boolean(),
+    minQuota: z.coerce.number().int().min(0),
+    maxQuota: z.coerce.number().int().min(0),
+    quotaThreshold: z.coerce.number().int().positive(),
+    timezone: z.string().min(1),
+  })
+  .refine((values) => values.maxQuota >= values.minQuota, {
+    path: ['maxQuota'],
+    message: 'Maximum quota must be greater than or equal to minimum quota',
+  })
 
 type Values = z.infer<typeof schema>
 
@@ -58,6 +65,8 @@ export function CheckinSettingsSection({
     enabled: boolean
     minQuota: number
     maxQuota: number
+    quotaThreshold: number
+    timezone: string
   }
 }) {
   const { t } = useTranslation()
@@ -69,6 +78,8 @@ export function CheckinSettingsSection({
       enabled: defaultValues.enabled,
       minQuota: defaultValues.minQuota,
       maxQuota: defaultValues.maxQuota,
+      quotaThreshold: defaultValues.quotaThreshold,
+      timezone: defaultValues.timezone,
     },
   })
 
@@ -97,6 +108,17 @@ export function CheckinSettingsSection({
         key: 'checkin_setting.max_quota',
         value: String(values.maxQuota),
       })
+    }
+
+    if (values.quotaThreshold !== defaultValues.quotaThreshold) {
+      updates.push({
+        key: 'checkin_setting.quota_threshold',
+        value: String(values.quotaThreshold),
+      })
+    }
+
+    if (values.timezone !== defaultValues.timezone) {
+      updates.push({ key: 'checkin_setting.timezone', value: values.timezone })
     }
 
     if (updates.length === 0) {
@@ -163,6 +185,42 @@ export function CheckinSettingsSection({
                     </FormControl>
                     <FormDescription>
                       {t('Minimum quota amount awarded for check-in')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name='quotaThreshold'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Check-in quota threshold')}</FormLabel>
+                    <FormControl>
+                      <Input type='number' min={1} {...field} />
+                    </FormControl>
+                    <FormDescription>
+                      {t(
+                        'Users can check in only when their quota is below this value'
+                      )}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name='timezone'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Check-in timezone')}</FormLabel>
+                    <FormControl>
+                      <Input placeholder='Asia/Shanghai' {...field} />
+                    </FormControl>
+                    <FormDescription>
+                      {t('IANA timezone used to determine the check-in date')}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>

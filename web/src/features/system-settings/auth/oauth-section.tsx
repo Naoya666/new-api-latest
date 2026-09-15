@@ -62,15 +62,48 @@ import {
  * `discord.*` and `oidc.*` fields are modeled as nested objects here and
  * flattened back to dotted server keys only when persisting.
  */
+const discordSnowflake = /^\d{1,20}$/
+
 const oauthSchema = z.object({
   GitHubOAuthEnabled: z.boolean(),
   GitHubClientId: z.string(),
   GitHubClientSecret: z.string(),
-  discord: z.object({
-    enabled: z.boolean(),
-    client_id: z.string(),
-    client_secret: z.string(),
-  }),
+  discord: z
+    .object({
+      enabled: z.boolean(),
+      client_id: z.string(),
+      client_secret: z.string(),
+      guild_verify_enabled: z.boolean(),
+      required_guild_id: z.string(),
+      required_role_ids: z.string(),
+    })
+    .superRefine((values, context) => {
+      const guildId = values.required_guild_id.trim()
+      const roleIds = values.required_role_ids
+        .split(',')
+        .map((role) => role.trim())
+        .filter(Boolean)
+      if (
+        (values.guild_verify_enabled || roleIds.length > 0) &&
+        !discordSnowflake.test(guildId)
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['required_guild_id'],
+          message: 'A valid Discord server ID is required',
+        })
+      }
+      if (
+        roleIds.length > 100 ||
+        roleIds.some((role) => !discordSnowflake.test(role))
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['required_role_ids'],
+          message: 'Enter up to 100 valid Discord role IDs',
+        })
+      }
+    }),
   oidc: z.object({
     enabled: z.boolean(),
     display_name: z.string(),
@@ -102,6 +135,9 @@ type FlatOAuthDefaults = {
   'discord.enabled': boolean
   'discord.client_id': string
   'discord.client_secret': string
+  'discord.guild_verify_enabled': boolean
+  'discord.required_guild_id': string
+  'discord.required_role_ids': string
   'oidc.enabled': boolean
   'oidc.display_name': string
   'oidc.client_id': string
@@ -183,6 +219,9 @@ const buildFormDefaults = (defaults: FlatOAuthDefaults): OAuthFormValues => ({
     enabled: defaults['discord.enabled'],
     client_id: defaults['discord.client_id'] ?? '',
     client_secret: defaults['discord.client_secret'] ?? '',
+    guild_verify_enabled: defaults['discord.guild_verify_enabled'],
+    required_guild_id: defaults['discord.required_guild_id'] ?? '',
+    required_role_ids: defaults['discord.required_role_ids'] ?? '',
   },
   oidc: {
     enabled: defaults['oidc.enabled'],
@@ -216,6 +255,9 @@ const normalizeFormValues = (values: OAuthFormValues): FlatOAuthDefaults => ({
   'discord.enabled': values.discord.enabled,
   'discord.client_id': values.discord.client_id,
   'discord.client_secret': values.discord.client_secret,
+  'discord.guild_verify_enabled': values.discord.guild_verify_enabled,
+  'discord.required_guild_id': values.discord.required_guild_id,
+  'discord.required_role_ids': values.discord.required_role_ids,
   'oidc.enabled': values.oidc.enabled,
   'oidc.display_name': values.oidc.display_name,
   'oidc.client_id': values.oidc.client_id,
@@ -344,7 +386,24 @@ export function OAuthSection(props: OAuthSectionProps) {
     const normalized = normalizeFormValues(finalValues)
     const changedKeys = (
       Object.keys(normalized) as Array<keyof FlatOAuthDefaults>
-    ).filter((key) => normalized[key] !== baselineRef.current[key])
+    )
+      .filter((key) => normalized[key] !== baselineRef.current[key])
+      .sort((left, right) => {
+        const priority = (key: keyof FlatOAuthDefaults) => {
+          if (
+            key === 'discord.enabled' ||
+            key === 'discord.guild_verify_enabled'
+          ) {
+            return 3
+          }
+          if (key === 'discord.required_role_ids') {
+            return normalized['discord.required_role_ids'].trim() === '' ? 0 : 2
+          }
+          if (key === 'discord.required_guild_id') return 1
+          return 0
+        }
+        return priority(left) - priority(right)
+      })
 
     if (changedKeys.length === 0) {
       toast.info(t('No changes to save'))
@@ -569,6 +628,72 @@ export function OAuthSection(props: OAuthSectionProps) {
                           ref={field.ref}
                         />
                       </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='discord.guild_verify_enabled'
+                  render={({ field }) => (
+                    <SettingsSwitchItem>
+                      <SettingsSwitchContent>
+                        <FormLabel>
+                          {t('Verify Discord server membership')}
+                        </FormLabel>
+                        <FormDescription>
+                          {t(
+                            'Require membership in the configured Discord server'
+                          )}
+                        </FormDescription>
+                      </SettingsSwitchContent>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                    </SettingsSwitchItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='discord.required_guild_id'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Required Discord server ID')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          inputMode='numeric'
+                          autoComplete='off'
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='discord.required_role_ids'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Required Discord role IDs')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          autoComplete='off'
+                          placeholder={t(
+                            'Comma-separated; any matching role is accepted'
+                          )}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t('Leave empty to require server membership only')}
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

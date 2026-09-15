@@ -6530,6 +6530,18 @@
     "Zhipu": "智谱",
     "Zhipu GLM": "智谱GLM",
     "Zhipu V4": "智谱 V4",
-    "Zoom": "缩放"
+    "Zoom": "缩放",
+    "Check-in quota threshold": "签到额度阈值",
+    "Users can check in only when their quota is below this value": "仅当用户额度低于此值时才可签到",
+    "Check-in timezone": "签到时区",
+    "IANA timezone used to determine the check-in date": "用于确定签到日期的 IANA 时区",
+    "Quota threshold reached": "已达到额度阈值",
+    "Your quota must be below the check-in threshold": "当前额度必须低于签到阈值",
+    "Verify Discord server membership": "验证 Discord 服务器成员身份",
+    "Require membership in the configured Discord server": "要求用户加入指定的 Discord 服务器",
+    "Required Discord server ID": "指定 Discord 服务器 ID",
+    "Required Discord role IDs": "指定 Discord 身份组 ID",
+    "Comma-separated; any matching role is accepted": "使用逗号分隔，满足任一身份组即可",
+    "Leave empty to require server membership only": "留空则仅要求服务器成员身份"
   }
 }

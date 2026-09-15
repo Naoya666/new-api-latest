@@ -10,7 +10,10 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-const ExternalIdentityProviderTelegram = "telegram"
+const (
+	ExternalIdentityProviderTelegram = "telegram"
+	ExternalIdentityProviderDiscord  = "discord"
+)
 
 var ErrExternalIdentityAlreadyClaimed = errors.New("external identity is already claimed")
 
@@ -108,6 +111,33 @@ func BindTelegramForSessionWithTx(tx *gorm.DB, identity AuthSessionIdentity, tel
 	return nil
 }
 
+func BindDiscordForSessionWithTx(tx *gorm.DB, identity AuthSessionIdentity, discordID string) error {
+	if err := ValidateAuthSessionWithTx(tx, identity); err != nil {
+		return err
+	}
+	var user User
+	if err := tx.Select("id", "discord_id").First(&user, identity.UserID).Error; err != nil {
+		return err
+	}
+	if user.DiscordId != "" && user.DiscordId != discordID {
+		return ErrExternalIdentityAlreadyClaimed
+	}
+	if err := ClaimExternalIdentityWithTx(tx, ExternalIdentityProviderDiscord, discordID, user.Id); err != nil {
+		return err
+	}
+	if user.DiscordId == discordID {
+		return nil
+	}
+	result := tx.Model(&User{}).Where("id = ? AND (discord_id = ? OR discord_id IS NULL OR discord_id = ?)", user.Id, "", discordID).Update("discord_id", discordID)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected != 1 {
+		return ErrExternalIdentityAlreadyClaimed
+	}
+	return nil
+}
+
 func releaseAllExternalIdentitiesWithTx(tx *gorm.DB, userId int) error {
 	if tx == nil || userId == 0 {
 		return errors.New("external identity release is invalid")
@@ -115,19 +145,26 @@ func releaseAllExternalIdentitiesWithTx(tx *gorm.DB, userId int) error {
 	return tx.Where("user_id = ?", userId).Delete(&ExternalIdentityClaim{}).Error
 }
 
-// InitializeExternalIdentityClaims imports legacy Telegram bindings after the
+// InitializeExternalIdentityClaims imports legacy Telegram and Discord bindings after the
 // claim table is migrated. Existing duplicate ownership fails migration rather
 // than preserving an ambiguous login identity.
 func InitializeExternalIdentityClaims() error {
 	var users []User
-	if err := DB.Unscoped().Select("id", "telegram_id").
-		Where("telegram_id <> ?", "").Find(&users).Error; err != nil {
+	if err := DB.Unscoped().Select("id", "telegram_id", "discord_id").
+		Where("telegram_id <> ? OR discord_id <> ?", "", "").Find(&users).Error; err != nil {
 		return err
 	}
 	return DB.Transaction(func(tx *gorm.DB) error {
 		for _, user := range users {
-			if err := ClaimExternalIdentityWithTx(tx, ExternalIdentityProviderTelegram, user.TelegramId, user.Id); err != nil {
-				return fmt.Errorf("backfill Telegram identity for user %d: %w", user.Id, err)
+			if user.TelegramId != "" {
+				if err := ClaimExternalIdentityWithTx(tx, ExternalIdentityProviderTelegram, user.TelegramId, user.Id); err != nil {
+					return fmt.Errorf("backfill Telegram identity for user %d: %w", user.Id, err)
+				}
+			}
+			if user.DiscordId != "" {
+				if err := ClaimExternalIdentityWithTx(tx, ExternalIdentityProviderDiscord, user.DiscordId, user.Id); err != nil {
+					return fmt.Errorf("backfill Discord identity for user %d: %w", user.Id, err)
+				}
 			}
 		}
 		return nil

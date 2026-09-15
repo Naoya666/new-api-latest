@@ -115,7 +115,11 @@ export function useOAuthLogin(
       const state = await createOAuthFlow('discord', 'login')
       rememberOAuthLoginRedirect(state, redirectTo)
 
-      const url = buildDiscordOAuthUrl(status.discord_client_id, state)
+      const url = buildDiscordOAuthUrl(
+        status.discord_client_id,
+        state,
+        status.discord_guild_verify_enabled
+      )
       window.open(url, '_self')
     } catch (error) {
       handleServerError(

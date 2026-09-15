@@ -677,7 +677,7 @@ func TestGenerateOAuthCodeCarriesAffiliateInLoginFlow(t *testing.T) {
 	setupAuthFlowControllerTest(t)
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
-	c.Request = httptest.NewRequest(http.MethodPost, "/api/oauth/state", strings.NewReader(`{"provider":"auth-flow-test","intent":"login","aff":"invite-code"}`))
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/oauth/state", strings.NewReader(`{"provider":"discord","intent":"login","aff":"invite-code"}`))
 	c.Request.Header.Set("Content-Type", "application/json")
 
 	GenerateOAuthCode(c)
@@ -692,14 +692,16 @@ func TestGenerateOAuthCodeCarriesAffiliateInLoginFlow(t *testing.T) {
 	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
 	require.True(t, response.Success)
 	flow, err := model.GetAuthFlow(response.Data.FlowToken, model.AuthFlowMatch{
-		Purpose: model.AuthFlowPurposeOAuth, Provider: "auth-flow-test", Intent: model.AuthFlowIntentLogin,
+		Purpose: model.AuthFlowPurposeOAuth, Provider: "discord", Intent: model.AuthFlowIntentLogin,
 	})
 	require.NoError(t, err)
 	var payload oauthFlowPayload
 	require.NoError(t, common.UnmarshalJsonStr(flow.Payload, &payload))
 	assert.Equal(t, "invite-code", payload.AffiliateCode)
 	assert.Zero(t, flow.UserId)
-	assert.Empty(t, flow.SessionId)
+	assert.NotEmpty(t, flow.SessionId)
+	assert.Contains(t, recorder.Header().Get("Set-Cookie"), oauthFlowSessionCookie)
+	assert.Contains(t, recorder.Header().Get("Set-Cookie"), "Path="+oauthFlowSessionCookiePath)
 }
 
 func TestGenerateOAuthCodeBindsFlowToAuthenticatedSession(t *testing.T) {
@@ -722,7 +724,7 @@ func TestGenerateOAuthCodeBindsFlowToAuthenticatedSession(t *testing.T) {
 	assert.Equal(t, identity.SessionID, flow.SessionId)
 }
 
-func TestOAuthLoginConsumesFlowOnlyAfterProviderIdentity(t *testing.T) {
+func TestOAuthLoginConsumesFlowWhenProviderRequestFails(t *testing.T) {
 	provider := setupAuthFlowControllerTest(t)
 
 	tests := []struct {
@@ -749,11 +751,10 @@ func TestOAuthLoginConsumesFlowOnlyAfterProviderIdentity(t *testing.T) {
 			response := httptest.NewRecorder()
 			router.ServeHTTP(response, request)
 
-			flow, err := model.GetAuthFlow(token, model.AuthFlowMatch{
+			_, err = model.GetAuthFlow(token, model.AuthFlowMatch{
 				Purpose: model.AuthFlowPurposeOAuth, Provider: "auth-flow-test", Intent: model.AuthFlowIntentLogin,
 			})
-			require.NoError(t, err)
-			assert.Nil(t, flow.ConsumedAt)
+			assert.ErrorIs(t, err, model.ErrAuthFlowConsumed)
 		})
 	}
 }

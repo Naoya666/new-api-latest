@@ -222,6 +222,11 @@ export interface CheckinStats {
 export interface CheckinStatusResponse {
   /** Whether check-in feature is enabled */
   enabled: boolean
+  quota_threshold: number
+  timezone: string
+  current_quota: number
+  can_checkin: boolean
+  ineligible_reason: string
   /** Check-in statistics */
   stats: CheckinStats
 }

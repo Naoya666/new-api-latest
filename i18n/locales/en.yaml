@@ -188,6 +188,8 @@ checkin.disabled: "Check-in feature is not enabled"
 checkin.already_today: "Already checked in today"
 checkin.failed: "Check-in failed, please try again later"
 checkin.quota_failed: "Check-in failed: quota update error"
+checkin.quota_threshold: "Your quota must be below the check-in threshold"
+checkin.unavailable: "Check-in is temporarily unavailable, please try again later"
 
 # Passkey messages
 passkey.create_failed: "Unable to create Passkey credential"

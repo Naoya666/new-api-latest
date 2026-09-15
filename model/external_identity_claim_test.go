@@ -89,3 +89,22 @@ func TestInitializeExternalIdentityClaimsRejectsAmbiguousLegacyBindings(t *testi
 	require.NoError(t, DB.Model(&ExternalIdentityClaim{}).Count(&count).Error)
 	assert.Zero(t, count)
 }
+
+func TestDiscordIdentityClaimBackfillAndClearBinding(t *testing.T) {
+	truncateTables(t)
+
+	user := User{Username: "discord-legacy", Password: "password", DiscordId: "123456789012345678"}
+	require.NoError(t, DB.Create(&user).Error)
+	require.NoError(t, InitializeExternalIdentityClaims())
+	require.NoError(t, InitializeExternalIdentityClaims())
+
+	var claim ExternalIdentityClaim
+	require.NoError(t, DB.Where("provider = ? AND subject = ?", ExternalIdentityProviderDiscord, user.DiscordId).First(&claim).Error)
+	assert.Equal(t, user.Id, claim.UserId)
+
+	require.NoError(t, user.ClearBinding(ExternalIdentityProviderDiscord))
+	assert.Empty(t, user.DiscordId)
+	var count int64
+	require.NoError(t, DB.Model(&ExternalIdentityClaim{}).Where("provider = ? AND user_id = ?", ExternalIdentityProviderDiscord, user.Id).Count(&count).Error)
+	assert.Zero(t, count)
+}
