@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -67,8 +68,6 @@ func (p *DiscordProvider) ExchangeToken(ctx context.Context, code string, c *gin
 	settings := system_setting.GetDiscordSettings()
 	redirectUri := fmt.Sprintf("%s/oauth/discord", strings.TrimRight(system_setting.ServerAddress, "/"))
 	values := url.Values{}
-	values.Set("client_id", settings.ClientId)
-	values.Set("client_secret", settings.ClientSecret)
 	values.Set("code", code)
 	values.Set("grant_type", "authorization_code")
 	values.Set("redirect_uri", redirectUri)
@@ -81,6 +80,10 @@ func (p *DiscordProvider) ExchangeToken(ctx context.Context, code string, c *gin
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
+	// Discord documents HTTP Basic authentication for confidential OAuth
+	// clients. Keeping the secret out of the form body also avoids accidental
+	// propagation by request logging/proxies.
+	req.SetBasicAuth(strings.TrimSpace(settings.ClientId), strings.TrimSpace(settings.ClientSecret))
 
 	res, err := discordHTTPClient.Do(req)
 	if err != nil {
@@ -91,11 +94,17 @@ func (p *DiscordProvider) ExchangeToken(ctx context.Context, code string, c *gin
 
 	logger.LogDebug(ctx, "[OAuth-Discord] ExchangeToken response status: %d", res.StatusCode)
 
+	body, err := io.ReadAll(io.LimitReader(res.Body, discordResponseBodyLimit))
+	if err != nil {
+		logger.LogError(ctx, fmt.Sprintf("[OAuth-Discord] ExchangeToken response read error: %s", err.Error()))
+		return nil, NewOAuthErrorWithRaw(i18n.MsgOAuthConnectFailed, map[string]any{"Provider": "Discord"}, err.Error())
+	}
 	if res.StatusCode != http.StatusOK {
+		logger.LogError(ctx, fmt.Sprintf("[OAuth-Discord] ExchangeToken failed: status=%d body=%q", res.StatusCode, string(body)))
 		return nil, NewOAuthErrorWithRaw(i18n.MsgOAuthTokenFailed, map[string]any{"Provider": "Discord"}, fmt.Sprintf("status %d", res.StatusCode))
 	}
 	var discordResponse discordOAuthResponse
-	err = common.DecodeJson(io.LimitReader(res.Body, discordResponseBodyLimit), &discordResponse)
+	err = common.DecodeJson(bytes.NewReader(body), &discordResponse)
 	if err != nil {
 		logger.LogError(ctx, fmt.Sprintf("[OAuth-Discord] ExchangeToken decode error: %s", err.Error()))
 		return nil, err

@@ -25,9 +25,9 @@ describe('buildDiscordOAuthUrl', () => {
     const standard = new URL(buildDiscordOAuthUrl('client', 'state'))
     const verified = new URL(buildDiscordOAuthUrl('client', 'state', true))
 
-    expect(standard.searchParams.get('scope')).toBe('identify openid')
+    expect(standard.searchParams.get('scope')).toBe('identify')
     expect(verified.searchParams.get('scope')).toBe(
-      'identify openid guilds.members.read'
+      'identify guilds.members.read'
     )
   })
 })

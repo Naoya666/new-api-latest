@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"io"
 	"net/http"
@@ -60,4 +61,32 @@ func TestDiscordAccessVerifierFailsClosedAndAcceptsAnyRequiredRole(t *testing.T)
 			assert.Equal(t, test.wantDenied, errors.As(err, &denied))
 		})
 	}
+}
+
+func TestDiscordExchangeTokenUsesBasicClientAuthentication(t *testing.T) {
+	settings := system_setting.GetDiscordSettings()
+	previousSettings := *settings
+	previousAddress := system_setting.ServerAddress
+	previousURL, previousClient := discordAPIBaseURL, discordHTTPClient
+	*settings = system_setting.DiscordSettings{ClientId: "client-id", ClientSecret: "client-secret"}
+	system_setting.ServerAddress = "https://example.com/"
+	discordAPIBaseURL = "https://discord.test"
+	discordHTTPClient = &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		auth := request.Header.Get("Authorization")
+		expected := "Basic " + base64.StdEncoding.EncodeToString([]byte("client-id:client-secret"))
+		assert.Equal(t, expected, auth)
+		body, err := io.ReadAll(request.Body)
+		require.NoError(t, err)
+		assert.Equal(t, "code=auth-code&grant_type=authorization_code&redirect_uri=https%3A%2F%2Fexample.com%2Foauth%2Fdiscord", string(body))
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"access_token":"access-token","token_type":"Bearer"}`)), Header: make(http.Header)}, nil
+	})}
+	t.Cleanup(func() {
+		*settings = previousSettings
+		system_setting.ServerAddress = previousAddress
+		discordAPIBaseURL, discordHTTPClient = previousURL, previousClient
+	})
+
+	token, err := (&DiscordProvider{}).ExchangeToken(context.Background(), "auth-code", nil)
+	require.NoError(t, err)
+	assert.Equal(t, "access-token", token.AccessToken)
 }

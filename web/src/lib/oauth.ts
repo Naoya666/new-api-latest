@@ -61,8 +61,8 @@ export function buildDiscordOAuthUrl(
   url.searchParams.set(
     'scope',
     guildVerifyEnabled
-      ? 'identify openid guilds.members.read'
-      : 'identify openid'
+      ? 'identify guilds.members.read'
+      : 'identify'
   )
   url.searchParams.set('state', state)
   return url.toString()
