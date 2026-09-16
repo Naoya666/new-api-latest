@@ -22,6 +22,7 @@ import { SSRFSection } from '../request-limits/ssrf-section'
 import { TokenLimitSection } from '../request-limits/token-limit-section'
 import type { SecuritySettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
+import { ApiKeyLifecycleSection } from './api-key-lifecycle-section'
 
 const SECURITY_SECTIONS = [
   {
@@ -86,6 +87,22 @@ const SECURITY_SECTIONS = [
         defaultValues={{
           'token_setting.max_user_tokens':
             settings['token_setting.max_user_tokens'],
+        }}
+      />
+    ),
+  },
+  {
+    id: 'api-key-lifecycle',
+    titleKey: 'API Key Lifecycle',
+    build: (settings: SecuritySettings) => (
+      <ApiKeyLifecycleSection
+        defaultValues={{
+          'token_setting.periodic_expiration_enabled':
+            settings['token_setting.periodic_expiration_enabled'],
+          'token_setting.periodic_expiration_time':
+            settings['token_setting.periodic_expiration_time'],
+          'token_setting.creation_ip_record_enabled':
+            settings['token_setting.creation_ip_record_enabled'],
         }}
       />
     ),

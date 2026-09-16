@@ -32,6 +32,7 @@ import {
   ServerCog,
   Settings,
   ShieldCheck,
+  ShieldAlert,
   Ticket,
   User,
   Users,
@@ -146,6 +147,11 @@ export function useSidebarData(): SidebarData {
             title: t('Users'),
             url: '/users',
             icon: Users,
+          },
+          {
+            title: t('Suspicious Users'),
+            url: '/suspicious-users',
+            icon: ShieldAlert,
           },
           {
             title: t('Redemption Codes'),

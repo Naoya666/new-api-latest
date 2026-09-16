@@ -7,6 +7,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -105,6 +106,29 @@ func TestSystemTaskSchedulerSkipsDisabled(t *testing.T) {
 
 	runSystemTaskScheduler()
 	assert.Equal(t, int64(0), countSystemTasks(t, handler.taskType))
+}
+
+func TestTokenExpirationSchedulerCreatesOneDailyCatchUpTask(t *testing.T) {
+	truncate(t)
+	settings := operation_setting.GetTokenSetting()
+	previousSettings := *settings
+	t.Cleanup(func() { *settings = previousSettings })
+	settings.PeriodicExpirationEnabled = true
+	settings.PeriodicExpirationTime = "12:00"
+
+	now := time.Date(2026, 9, 16, 6, 0, 0, 0, time.UTC)
+	scheduleTokenExpirationTask(now)
+	scheduleTokenExpirationTask(now.Add(time.Minute))
+	require.Equal(t, int64(1), countSystemTasks(t, model.SystemTaskTypeTokenExpiration))
+
+	task, err := model.GetSystemTaskByTaskID("token_expiration_2026-09-16")
+	require.NoError(t, err)
+	require.NotNil(t, task)
+	var payload tokenExpirationPayload
+	require.NoError(t, task.DecodePayload(&payload))
+	assert.Equal(t, time.Date(2026, 9, 16, 4, 0, 0, 0, time.UTC).Unix(), payload.Boundary)
+	assert.Equal(t, "2026-09-16", payload.BoundaryDate)
+	assert.True(t, payload.CatchUp)
 }
 
 func TestSystemTaskClaimPassDispatchesByType(t *testing.T) {

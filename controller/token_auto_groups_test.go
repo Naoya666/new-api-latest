@@ -10,6 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -105,6 +106,40 @@ func TestAddTokenEmptyAutoGroupsInheritGlobalAuto(t *testing.T) {
 			var responseData map[string]any
 			require.NoError(t, common.Unmarshal(payload, &responseData))
 			assert.Nil(t, responseData["auto_groups"])
+		})
+	}
+}
+
+func TestAddTokenCreationIPRecording(t *testing.T) {
+	tests := []struct {
+		name       string
+		enabled    bool
+		remoteAddr string
+		expectedIP string
+	}{
+		{name: "enabled", enabled: true, remoteAddr: "203.0.113.8:4312", expectedIP: "203.0.113.8"},
+		{name: "disabled", remoteAddr: "203.0.113.9:4312"},
+		{name: "invalid", enabled: true, remoteAddr: "not-an-ip"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			configureTokenAutoGroupsTest(t, "5", `["default","vip"]`)
+			user := setupTokenAutoGroupsControllerTest(t)
+			settings := operation_setting.GetTokenSetting()
+			previousSettings := *settings
+			t.Cleanup(func() { *settings = previousSettings })
+			settings.CreationIPRecordEnabled = test.enabled
+
+			request := baseAutoTokenRequest("creation-ip-" + test.name)
+			ctx, recorder := newTokenAutoGroupsAuthenticatedContext(t, http.MethodPost, "/api/token/", request, user.Id)
+			ctx.Request.RemoteAddr = test.remoteAddr
+			AddToken(ctx)
+			require.True(t, decodeAPIResponse(t, recorder).Success)
+
+			var token model.Token
+			require.NoError(t, model.DB.Where("name = ?", request["name"]).First(&token).Error)
+			assert.Equal(t, test.expectedIP, token.CreatedIp)
 		})
 	}
 }

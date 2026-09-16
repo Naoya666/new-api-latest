@@ -89,6 +89,26 @@ func TestSystemTaskActiveKeyPreventsDuplicateActiveRun(t *testing.T) {
 	assert.Equal(t, task.TaskID, activeTask.TaskID)
 }
 
+func TestRetryFailedSystemTaskRestoresPendingActiveTask(t *testing.T) {
+	task, err := CreateSystemTask(SystemTaskTypeTokenExpiration, nil, nil)
+	require.NoError(t, err)
+	const runnerID = "token-expiration-retry-runner"
+	_, claimed, err := ClaimSystemTask(task.ID, SystemTaskTypeTokenExpiration, runnerID, common.GetTimestamp()+60)
+	require.NoError(t, err)
+	require.True(t, claimed)
+	require.NoError(t, FinishSystemTask(task.TaskID, runnerID, SystemTaskStatusFailed, nil, "redis unavailable"))
+
+	retried, err := RetryFailedSystemTask(task.TaskID)
+	require.NoError(t, err)
+	assert.True(t, retried)
+	reloaded, err := GetSystemTaskByTaskID(task.TaskID)
+	require.NoError(t, err)
+	require.NotNil(t, reloaded)
+	assert.Equal(t, SystemTaskStatusPending, reloaded.Status)
+	require.NotNil(t, reloaded.ActiveKey)
+	assert.Equal(t, SystemTaskTypeTokenExpiration, *reloaded.ActiveKey)
+}
+
 func TestSystemTaskLockPreventsConcurrentClaim(t *testing.T) {
 	truncateTables(t)
 

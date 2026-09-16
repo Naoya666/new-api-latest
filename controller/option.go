@@ -275,6 +275,12 @@ func UpdateOption(c *gin.Context) {
 			common.ApiErrorMsg(c, err.Error())
 			return
 		}
+	case "token_setting.periodic_expiration_time":
+		option.Value = strings.TrimSpace(option.Value.(string))
+		if err := operation_setting.ValidatePeriodicExpirationTime(option.Value.(string)); err != nil {
+			common.ApiErrorMsg(c, err.Error())
+			return
+		}
 	case "oidc.enabled":
 		if option.Value == "true" && system_setting.GetOIDCSettings().ClientId == "" {
 			c.JSON(http.StatusOK, gin.H{

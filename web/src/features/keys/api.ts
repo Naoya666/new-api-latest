@@ -26,6 +26,7 @@ import type {
   SearchApiKeysParams,
   ApiKeyFormData,
   TokenAutoGroupsConfig,
+  ApiKeyLifecycle,
 } from './types'
 
 // ============================================================================
@@ -66,6 +67,13 @@ export async function getTokenAutoGroups(): Promise<
   ApiResponse<TokenAutoGroupsConfig>
 > {
   const res = await api.get('/api/token/auto-groups')
+  return res.data
+}
+
+export async function getApiKeyLifecycle(): Promise<
+  ApiResponse<ApiKeyLifecycle>
+> {
+  const res = await api.get('/api/token/lifecycle')
   return res.data
 }
 

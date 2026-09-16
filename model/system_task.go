@@ -16,11 +16,12 @@ const (
 	SystemTaskStatusSucceeded SystemTaskStatus = "succeeded"
 	SystemTaskStatusFailed    SystemTaskStatus = "failed"
 
-	SystemTaskTypeLogCleanup     = "log_cleanup"
-	SystemTaskTypeChannelTest    = "channel_test"
-	SystemTaskTypeModelUpdate    = "model_update"
-	SystemTaskTypeMidjourneyPoll = "midjourney_poll"
-	SystemTaskTypeAsyncTaskPoll  = "async_task_poll"
+	SystemTaskTypeLogCleanup      = "log_cleanup"
+	SystemTaskTypeChannelTest     = "channel_test"
+	SystemTaskTypeModelUpdate     = "model_update"
+	SystemTaskTypeMidjourneyPoll  = "midjourney_poll"
+	SystemTaskTypeAsyncTaskPoll   = "async_task_poll"
+	SystemTaskTypeTokenExpiration = "token_periodic_expiration"
 )
 
 var ErrSystemTaskLockLost = errors.New("system task lock lost")
@@ -94,6 +95,16 @@ func CreateSystemTask(taskType string, payload any, state any) (*SystemTask, err
 	if err != nil {
 		return nil, err
 	}
+	return CreateSystemTaskWithID(taskID, taskType, payload, state)
+}
+
+// CreateSystemTaskWithID lets schedulers use a deterministic business key.
+// The task_id unique index then deduplicates the same run across instances and
+// after a completed task has released its active key.
+func CreateSystemTaskWithID(taskID string, taskType string, payload any, state any) (*SystemTask, error) {
+	if taskID == "" {
+		return nil, errors.New("system task id is required")
+	}
 	payloadText, err := marshalSystemTaskJSON(payload)
 	if err != nil {
 		return nil, err
@@ -141,6 +152,26 @@ func GetActiveSystemTask(taskType string) (*SystemTask, error) {
 		return nil, err
 	}
 	return &task, nil
+}
+
+func RetryFailedSystemTask(taskID string) (bool, error) {
+	var task SystemTask
+	if err := DB.Select("task_id", "type", "status").Where("task_id = ?", taskID).First(&task).Error; err != nil {
+		return false, err
+	}
+	if task.Status != SystemTaskStatusFailed {
+		return false, nil
+	}
+	result := DB.Model(&SystemTask{}).
+		Where("task_id = ? AND status = ?", taskID, SystemTaskStatusFailed).
+		Updates(map[string]any{
+			"status":     SystemTaskStatusPending,
+			"active_key": task.Type,
+			"locked_by":  "",
+			"error":      "",
+			"updated_at": common.GetTimestamp(),
+		})
+	return result.RowsAffected == 1, result.Error
 }
 
 func FindPendingSystemTasks(taskType string, limit int) ([]*SystemTask, error) {

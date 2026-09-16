@@ -423,6 +423,9 @@ export type SecuritySettings = {
   'fetch_setting.allowed_ports': number[]
   'fetch_setting.apply_ip_filter_for_domain': boolean
   'token_setting.max_user_tokens': number
+  'token_setting.periodic_expiration_enabled': boolean
+  'token_setting.periodic_expiration_time': string
+  'token_setting.creation_ip_record_enabled': boolean
 }
 
 export type UpstreamChannel = {

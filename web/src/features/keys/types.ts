@@ -60,6 +60,16 @@ export interface ApiResponse<T = unknown> {
   data?: T
 }
 
+export interface ApiKeyLifecycle {
+  enabled: boolean
+  expiration_time: string
+  timezone: 'Asia/Shanghai'
+  current_cycle: string
+  current_boundary: number
+  next_expiration_time: number
+  creation_ip_record_enabled: boolean
+}
+
 export interface GetApiKeysParams {
   p?: number
   size?: number

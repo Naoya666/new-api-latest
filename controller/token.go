@@ -2,9 +2,11 @@ package controller
 
 import (
 	"fmt"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -345,6 +347,14 @@ func AddToken(c *gin.Context) {
 		CrossGroupRetry:    token.CrossGroupRetry,
 		AutoGroups:         token.AutoGroups,
 	}
+	if operation_setting.GetTokenSetting().CreationIPRecordEnabled {
+		clientIP := net.ParseIP(strings.TrimSpace(c.ClientIP()))
+		if clientIP == nil {
+			common.SysLog("token creation IP could not be parsed")
+		} else {
+			cleanToken.CreatedIp = clientIP.String()
+		}
+	}
 	err = cleanToken.Insert()
 	if err != nil {
 		common.ApiError(c, err)
@@ -355,6 +365,28 @@ func AddToken(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
+	})
+}
+
+func GetTokenLifecycle(c *gin.Context) {
+	settings := operation_setting.GetTokenSetting()
+	boundary, cycleDate, err := operation_setting.TokenExpirationBoundary(time.Now())
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data": gin.H{
+			"enabled":                    settings.PeriodicExpirationEnabled,
+			"expiration_time":            settings.PeriodicExpirationTime,
+			"timezone":                   operation_setting.TokenLifecycleTimezone,
+			"current_cycle":              cycleDate,
+			"current_boundary":           boundary.Unix(),
+			"next_expiration_time":       boundary.AddDate(0, 0, 1).Unix(),
+			"creation_ip_record_enabled": settings.CreationIPRecordEnabled,
+		},
 	})
 }
 

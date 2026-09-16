@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -18,6 +19,7 @@ type Token struct {
 	Status             int            `json:"status" gorm:"default:1"`
 	Name               string         `json:"name" gorm:"index" `
 	CreatedTime        int64          `json:"created_time" gorm:"bigint"`
+	CreatedIp          string         `json:"-" gorm:"type:varchar(45);index"`
 	AccessedTime       int64          `json:"accessed_time" gorm:"bigint"`
 	ExpiredTime        int64          `json:"expired_time" gorm:"bigint;default:-1"` // -1 means never expired
 	RemainQuota        int            `json:"remain_quota" gorm:"default:0"`
@@ -223,6 +225,17 @@ func ValidateUserToken(key string) (token *Token, err error) {
 	}
 	token, err = GetTokenByKey(key, false)
 	if err == nil {
+		settings := operation_setting.GetTokenSetting()
+		if settings.PeriodicExpirationEnabled {
+			boundary, _, boundaryErr := operation_setting.TokenExpirationBoundary(time.Now())
+			if boundaryErr != nil {
+				common.SysError("failed to calculate token expiration boundary: " + boundaryErr.Error())
+				return token, ErrTokenInvalid
+			}
+			if token.CreatedTime < boundary.Unix() {
+				return token, ErrTokenInvalid
+			}
+		}
 		if token.Status == common.TokenStatusExhausted ||
 			token.Status == common.TokenStatusExpired ||
 			token.Status != common.TokenStatusEnabled {
