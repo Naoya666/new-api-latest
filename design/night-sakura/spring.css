@@ -1,0 +1,225 @@
+/* Spring is the daytime counterpart of the immersive night-sakura demo. */
+:root {
+  color-scheme: light;
+  --bg: #fcf8f6;
+  --card: #fffdfc;
+  --text: #443341;
+  --muted: #756270;
+  --pink: #a9476c;
+  --gold: #826547;
+  --line: #e7d8dd;
+}
+
+.spring .top {
+  background: #fcf8f6;
+}
+
+.spring .tabs a[aria-current='page'] {
+  background: #f5e4ec;
+}
+
+.spring .flower {
+  color: #a9476c;
+}
+
+.spring .side a[aria-current='page'] {
+  background: #f5e4ec;
+}
+
+.spring .welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  padding: 0;
+  background: var(--card);
+}
+
+.spring .welcome::before {
+  content: none;
+}
+
+.spring .welcome-copy {
+  padding: 32px;
+  align-self: center;
+  min-width: 0;
+  background: var(--card);
+}
+
+.spring .welcome-copy h2 {
+  color: #443341;
+  font-size: clamp(23px, 2.1vw, 30px);
+  line-height: 1.8;
+  text-wrap: balance;
+}
+
+.spring .welcome-art {
+  min-height: 220px;
+  position: relative;
+  overflow: hidden;
+  border-left: 1px solid var(--line);
+}
+
+.spring .welcome-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 28% 30%;
+}
+
+.spring .ok {
+  color: #2c6b48;
+}
+
+.spring-hero {
+  min-height: 760px;
+  min-height: min(820px, calc(100svh - 78px));
+  align-items: center;
+  padding: 90px 0 100px;
+  background: #f4e6e6;
+}
+
+.spring-hero::before {
+  background-image: url('assets/spring-sakura.webp');
+  background-position: center center;
+}
+
+.spring-hero::after {
+  background:
+    linear-gradient(0deg, #fcf8f6 0%, #fcf8f600 28%),
+    linear-gradient(90deg, #fcf8f600 30%, #fcf8f62b 46%, #fcf8f6e8 67%, #fcf8f6f5 100%);
+}
+
+.spring-hero .copy {
+  width: 49%;
+  margin-left: auto;
+}
+
+.spring-hero h1 {
+  font-size: clamp(30px, 3.25vw, 48px);
+  line-height: 1.7;
+  letter-spacing: .025em;
+  text-shadow: none;
+}
+
+.spring-hero .intro {
+  max-width: 430px;
+}
+
+.spring .button.primary {
+  color: #fff;
+}
+
+.spring .button:not(.primary) {
+  background: #fffdfce8;
+}
+
+.spring .card {
+  box-shadow: 0 8px 28px #8b567506;
+  border-top: 2px solid #ebc4d3;
+}
+
+.spring .card:nth-child(2) {
+  border-top-color: #b7dbe5;
+}
+
+.spring .card:nth-child(3) {
+  border-top-color: #ddcba9;
+}
+
+.day-night-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 26px;
+  font-size: 12px;
+  color: #755064;
+  padding: 9px 13px;
+  border: 1px solid #dbc5d0;
+  border-radius: 24px;
+  background: #fffdfce8;
+}
+
+.spring-quote {
+  border-top: 1px solid var(--line);
+  padding: 50px 0 70px;
+  text-align: center;
+}
+
+.spring-quote blockquote {
+  font-size: clamp(21px, 2.2vw, 30px);
+  line-height: 1.9;
+  margin: 0;
+}
+
+@media (min-width: 1600px) {
+  .spring-hero .wrap {
+    width: 90%;
+    max-width: 1380px;
+  }
+}
+
+@media (max-width: 1000px) and (min-width: 801px) {
+  .spring-hero .copy {
+    width: 52%;
+  }
+
+  .spring-hero h1 {
+    font-size: 32px;
+  }
+}
+
+@media (max-width: 800px) {
+  .spring .welcome {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .spring .welcome-copy {
+    padding: 24px;
+  }
+
+  .spring .welcome-art {
+    min-height: 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .spring .welcome-art img {
+    position: static;
+    display: block;
+    height: auto;
+  }
+
+  .spring-hero {
+    min-height: 850px;
+    padding: 380px 0 52px;
+    align-items: flex-end;
+  }
+
+  .spring-hero::before {
+    background-position: 32% top;
+    background-size: auto 470px;
+    background-color: #fcf8f6;
+  }
+
+  .spring-hero::after {
+    background: linear-gradient(0deg, #fcf8f6 0%, #fcf8f6 45%, #fcf8f600 73%);
+  }
+
+  .spring-hero .copy {
+    width: 100%;
+    margin: 0;
+  }
+
+  .spring-hero h1 {
+    font-size: clamp(28px, 6.8vw, 38px);
+  }
+
+  .spring-hero .eyebrow {
+    margin-bottom: 16px;
+  }
+
+  .spring-hero .intro {
+    margin-top: 20px;
+  }
+}
