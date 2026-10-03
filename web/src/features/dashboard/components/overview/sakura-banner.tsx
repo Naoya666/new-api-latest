@@ -30,7 +30,7 @@ export function SakuraBanner() {
       {/* Background illustration with smooth alpha blend into the frosted glass */}
       <div className='sakura-overview-backdrop' aria-hidden='true'>
         <img
-          src='/images/spring-sakura.webp'
+          src='/images/console-sakura.webp'
           alt=''
           className='sakura-overview-image'
           loading='lazy'
