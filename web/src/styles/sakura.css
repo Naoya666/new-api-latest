@@ -308,7 +308,7 @@ For commercial licensing, please contact support@quantumnous.com
   background:
     radial-gradient(
       ellipse 65% 70% at 25% 50%,
-      rgba(13, 10, 20, 0.88) 0%,
+      rgba(13, 10, 20, 0.45) 0%,
       transparent 75%
     ),
     linear-gradient(0deg, var(--background) 0%, transparent 22%);
@@ -335,30 +335,30 @@ For commercial licensing, please contact support@quantumnous.com
   grid-column: 1;
 }
 
-/* Japanese Magazine Editorial Showcase Panel — high legibility & frosted mist */
+/* Japanese Magazine Editorial Showcase Panel — soft, misty, delicate glass */
 .sakura-editorial-card {
   position: relative;
-  background: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(36px) saturate(160%);
-  -webkit-backdrop-filter: blur(36px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.4);
   border-radius: 1.75rem;
   padding: 2.5rem 2.75rem;
-  box-shadow: 0 24px 60px -15px rgba(181, 70, 114, 0.12);
+  box-shadow: 0 20px 60px -15px rgba(181, 70, 114, 0.08);
 }
 
 .dark .sakura-editorial-card {
-  background: rgba(15, 10, 22, 0.88);
-  backdrop-filter: blur(40px) saturate(180%);
-  -webkit-backdrop-filter: blur(40px) saturate(180%);
-  border: 1px solid rgba(240, 189, 217, 0.2);
-  box-shadow: 0 28px 75px -15px rgba(0, 0, 0, 0.85);
+  background: rgba(16, 12, 24, 0.52);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  border: 1px solid rgba(240, 189, 217, 0.12);
+  box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.55);
 }
 
 .sakura-quote {
   margin: 0;
   font-family: var(--sakura-serif);
-  font-weight: 600;
+  font-weight: 500;
   font-size: clamp(1.85rem, 2.7vw, 2.75rem);
   line-height: 1.45;
   text-wrap: balance;
@@ -368,12 +368,13 @@ For commercial licensing, please contact support@quantumnous.com
 
 .dark .sakura-quote {
   color: #ffffff;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
 }
 
 .sakura-source {
   margin: 0;
   font-size: 0.8125rem;
+  color: var(--muted-foreground);
   letter-spacing: 0.12em;
 }
 

@@ -62,30 +62,28 @@ export function SakuraHero(props: {
         <div className='sakura-hero-copy'>
           <article className='sakura-editorial-card'>
             {/* Japanese Artbook / Magazine Top Header Badge without harsh divider lines */}
-            <div className='mb-5 flex items-center justify-between text-[11px] font-mono tracking-[0.2em] uppercase'>
-              <span className='inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/15 px-3 py-1 font-semibold text-primary dark:text-[#ffd6ec] backdrop-blur-md shadow-xs'>
+            <div className='mb-5 flex items-center justify-between text-[11px] font-mono tracking-[0.2em] text-muted-foreground uppercase'>
+              <span className='inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 font-medium text-primary backdrop-blur-md'>
                 <span className='size-1.5 rounded-full bg-primary animate-pulse' aria-hidden='true' />
                 <span>刻の終着駅 · 永远的魔法</span>
               </span>
-              <span className='hidden sm:inline text-[10px] tracking-widest text-muted-foreground dark:text-[#f0c8e2]/80 font-medium'>
-                VOL. 01 / PROLOGUE
-              </span>
+              <span className='hidden sm:inline text-[10px] tracking-widest opacity-60'>VOL. 01 / PROLOGUE</span>
             </div>
 
             {/* Main Quote Title */}
-            <h1 id='sakura-home-title' className='sakura-quote font-serif font-semibold text-foreground dark:text-white'>
+            <h1 id='sakura-home-title' className='sakura-quote'>
               {t('May the magic of happiness always accompany your life')}
             </h1>
 
             {/* Magazine Editorial Italic Subtitle */}
-            <p className='mt-3.5 text-xs sm:text-sm font-serif italic text-muted-foreground/90 dark:text-[#eed5e5] tracking-wide leading-relaxed'>
+            <p className='mt-3.5 text-xs sm:text-sm font-serif italic text-muted-foreground/80 tracking-wide'>
               &ldquo;May the magic of happiness always accompany your life, through fleeting blossoms and starry night.&rdquo;
             </p>
 
             {/* Source & Metadata (Clean spacing, zero dividing lines) */}
-            <div className='mt-5 flex flex-wrap items-center gap-2 text-xs text-foreground/90 dark:text-[#f4e6f1]'>
-              <span className='sakura-source font-semibold text-foreground dark:text-[#fcedf7]'>《樱花萌放》</span>
-              <span className='text-[11px] opacity-75 dark:text-[#e0c4d8]'>· さくら、もゆ。-as the Night&apos;s, Reincarnation-</span>
+            <div className='mt-5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground/80'>
+              <span className='sakura-source font-medium'>《樱花萌放》</span>
+              <span className='text-[10px] opacity-60'>· さくら、もゆ。-as the Night&apos;s, Reincarnation-</span>
             </div>
 
             {/* Action Buttons */}
@@ -98,17 +96,17 @@ export function SakuraHero(props: {
                 size='lg'
                 role='link'
                 nativeButton={false}
-                className='h-11 px-5 border-border/60 bg-white/70 dark:bg-white/15 hover:bg-white/90 dark:hover:bg-white/25 text-foreground dark:text-white font-medium backdrop-blur-md transition-all duration-200 shadow-xs'
+                className='h-11 px-5 border-border/50 bg-background/40 hover:bg-background/80 backdrop-blur-md transition-all duration-200 shadow-xs'
                 variant='outline'
                 render={docsLink}
               >
-                <BookOpen className='mr-2 size-4 text-primary dark:text-[#ffd6ec]' aria-hidden='true' />
+                <BookOpen className='mr-2 size-4 text-primary' aria-hidden='true' />
                 {t('Integration Guide')}
               </Button>
             </div>
 
             {/* Editorial Footer Mark without harsh divider lines */}
-            <div className='mt-6 flex items-center justify-between text-[10px] font-mono text-muted-foreground/75 dark:text-[#eed5e5]/70 font-medium'>
+            <div className='mt-6 flex items-center justify-between text-[10px] font-mono text-muted-foreground/45'>
               <span>LAT. 35°41&apos;N / LONG. 139°41&apos;E</span>
               <span>MEMORIAL VISUAL EDITION</span>
             </div>

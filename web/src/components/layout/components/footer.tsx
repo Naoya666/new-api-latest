@@ -22,7 +22,10 @@ import { useTranslation } from 'react-i18next'
 
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
+import { useThemeCustomization } from '@/context/theme-customization-provider'
 import { cn } from '@/lib/utils'
+
+import { SakuraFooterQuote } from './sakura-footer-quote'
 
 interface FooterLink {
   text: string
@@ -157,6 +160,8 @@ export function Footer(props: FooterProps) {
     footerHtml,
     demoSiteEnabled,
   } = useSystemConfig()
+  const { customization } = useThemeCustomization()
+  const isSakura = customization.preset === 'night-sakura'
 
   const displayLogo = systemLogo || props.logo || '/logo.png'
   const displayName = systemName || props.name || 'New API'
@@ -264,9 +269,13 @@ export function Footer(props: FooterProps) {
                 {displayName}
               </span>
             </Link>
-            <p className='text-muted-foreground mt-3 max-w-[200px] text-xs leading-relaxed'>
-              {t('Powerful API Management Platform')}
-            </p>
+            {isSakura ? (
+              <SakuraFooterQuote />
+            ) : (
+              <p className='text-muted-foreground mt-3 max-w-[200px] text-xs leading-relaxed'>
+                {t('Powerful API Management Platform')}
+              </p>
+            )}
           </div>
 
           {/* Links columns */}
