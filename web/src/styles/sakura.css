@@ -18,32 +18,32 @@ For commercial licensing, please contact support@quantumnous.com
 */
 /* Static spring/night palette, shared by the existing business components. */
 [data-theme-preset='night-sakura'] {
-  --background: #fcf8f6;
-  --foreground: #443341;
-  --card: #fffdfc;
-  --card-foreground: #443341;
-  --popover: #fffdfc;
-  --popover-foreground: #443341;
-  --primary: #a9476c;
+  --background: #faf6f8;
+  --foreground: #382735;
+  --card: rgba(255, 255, 255, 0.82);
+  --card-foreground: #382735;
+  --popover: rgba(255, 255, 255, 0.94);
+  --popover-foreground: #382735;
+  --primary: #b54672;
   --primary-foreground: #ffffff;
-  --secondary: #f3e5eb;
-  --secondary-foreground: #443341;
-  --muted: #f4ecef;
-  --muted-foreground: #756270;
-  --accent: #f3e1e9;
-  --accent-foreground: #923957;
-  --border: #dfcbd5;
-  --input: #c5a9b9;
-  --ring: #a9476c;
-  --sidebar: #f7eff2;
-  --sidebar-foreground: #443341;
-  --sidebar-primary: #a9476c;
+  --secondary: rgba(246, 232, 240, 0.8);
+  --secondary-foreground: #382735;
+  --muted: rgba(247, 238, 243, 0.8);
+  --muted-foreground: #6e5869;
+  --accent: rgba(181, 70, 114, 0.1);
+  --accent-foreground: #9a325b;
+  --border: rgba(223, 198, 211, 0.65);
+  --input: rgba(223, 198, 211, 0.85);
+  --ring: #b54672;
+  --sidebar: rgba(253, 248, 251, 0.85);
+  --sidebar-foreground: #382735;
+  --sidebar-primary: #b54672;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #efdae4;
-  --sidebar-accent-foreground: #923957;
-  --sidebar-border: #dfcbd5;
-  --sidebar-ring: #a9476c;
-  --chart-1: #a9476c;
+  --sidebar-accent: rgba(181, 70, 114, 0.1);
+  --sidebar-accent-foreground: #9a325b;
+  --sidebar-border: rgba(223, 198, 211, 0.55);
+  --sidebar-ring: #b54672;
+  --chart-1: #b54672;
   --chart-2: #287866;
   --chart-3: #536faf;
   --chart-4: #936621;
@@ -56,151 +56,339 @@ For commercial licensing, please contact support@quantumnous.com
   --info-foreground: #ffffff;
   --destructive: #b53646;
   --destructive-foreground: #ffffff;
-  --neutral: #756270;
+  --neutral: #6e5869;
   --neutral-foreground: #ffffff;
-  --radius: 0.75rem;
+  --radius: 0.875rem;
   --font-sans:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Microsoft YaHei', sans-serif;
   --sakura-serif:
-    'Songti SC', 'STSong', 'SimSun', 'Noto Serif CJK SC', Georgia, serif;
+    'Songti SC', 'STSong', 'SimSun', 'Noto Serif CJK SC', 'Lora', Georgia, serif;
   --font-serif: var(--sakura-serif);
 }
 
 .dark [data-theme-preset='night-sakura'] {
-  --background: #211923;
-  --foreground: #f4edf3;
-  --card: #302634;
-  --card-foreground: #f4edf3;
-  --popover: #302634;
-  --popover-foreground: #f4edf3;
-  --primary: #e8b6d2;
-  --primary-foreground: #211923;
-  --secondary: #3b2e3e;
-  --secondary-foreground: #f4edf3;
-  --muted: #382d3c;
-  --muted-foreground: #bcaebf;
-  --accent: #463345;
-  --accent-foreground: #f0c6df;
-  --border: #514253;
-  --input: #88748a;
-  --ring: #e8b6d2;
-  --sidebar: #29202c;
-  --sidebar-foreground: #f4edf3;
-  --sidebar-primary: #e8b6d2;
-  --sidebar-primary-foreground: #211923;
-  --sidebar-accent: #463345;
-  --sidebar-accent-foreground: #f0c6df;
-  --sidebar-border: #514253;
-  --sidebar-ring: #e8b6d2;
-  --chart-1: #e8b6d2;
+  --background: #0d0a14;
+  --foreground: #f8f2f7;
+  --card: rgba(20, 14, 28, 0.82);
+  --card-foreground: #f8f2f7;
+  --popover: rgba(20, 14, 28, 0.94);
+  --popover-foreground: #f8f2f7;
+  --primary: #f0bdd9;
+  --primary-foreground: #150f1d;
+  --secondary: rgba(48, 36, 62, 0.7);
+  --secondary-foreground: #f8f2f7;
+  --muted: rgba(36, 27, 48, 0.7);
+  --muted-foreground: #c2b2c6;
+  --accent: rgba(240, 189, 217, 0.16);
+  --accent-foreground: #ffd7ed;
+  --border: rgba(240, 189, 217, 0.18);
+  --input: rgba(240, 189, 217, 0.25);
+  --ring: #f0bdd9;
+  --sidebar: rgba(16, 12, 23, 0.88);
+  --sidebar-foreground: #f8f2f7;
+  --sidebar-primary: #f0bdd9;
+  --sidebar-primary-foreground: #150f1d;
+  --sidebar-accent: rgba(240, 189, 217, 0.14);
+  --sidebar-accent-foreground: #ffd7ed;
+  --sidebar-border: rgba(240, 189, 217, 0.14);
+  --sidebar-ring: #f0bdd9;
+  --chart-1: #f0bdd9;
   --chart-2: #87c4ae;
   --chart-3: #a6bddc;
   --chart-4: #d6bc8e;
   --chart-5: #c1a5d8;
   --success: #87c4ae;
-  --success-foreground: #211923;
+  --success-foreground: #150f1d;
   --warning: #d6bc8e;
-  --warning-foreground: #211923;
+  --warning-foreground: #150f1d;
   --info: #a6bddc;
-  --info-foreground: #211923;
+  --info-foreground: #150f1d;
   --destructive: #f0a1ac;
-  --destructive-foreground: #211923;
-  --neutral: #bcaebf;
-  --neutral-foreground: #211923;
+  --destructive-foreground: #150f1d;
+  --neutral: #c2b2c6;
+  --neutral-foreground: #150f1d;
 }
 
+/* Ambient glow & luxury glassmorphism background */
+[data-theme-preset='night-sakura'] {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 65% 50% at 85% 0%, rgba(254, 215, 230, 0.45) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 40% at 10% 25%, rgba(220, 235, 255, 0.35) 0%, transparent 50%),
+    radial-gradient(ellipse 60% 50% at 75% 85%, rgba(254, 225, 238, 0.3) 0%, transparent 60%);
+  background-attachment: fixed;
+}
+
+.dark [data-theme-preset='night-sakura'] {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 70% 55% at 85% 5%, rgba(142, 45, 102, 0.16) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 45% at 10% 30%, rgba(52, 32, 105, 0.2) 0%, transparent 60%),
+    radial-gradient(ellipse 65% 50% at 70% 90%, rgba(168, 55, 122, 0.12) 0%, transparent 65%);
+  background-attachment: fixed;
+}
+
+/* Modern Luxury Glassmorphism card surfaces */
+[data-theme-preset='night-sakura'] .bg-card,
+[data-theme-preset='night-sakura'] [data-slot='card'] {
+  background: var(--card);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--border);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85),
+    0 10px 32px -4px rgba(181, 70, 114, 0.05);
+}
+
+.dark [data-theme-preset='night-sakura'] .bg-card,
+.dark [data-theme-preset='night-sakura'] [data-slot='card'] {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+    0 14px 40px -6px rgba(0, 0, 0, 0.65);
+}
+
+/* Glassmorphic sidebar and popovers */
+[data-theme-preset='night-sakura'] [data-slot='sidebar'],
+[data-theme-preset='night-sakura'] aside[data-sidebar='sidebar'] {
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+
+[data-theme-preset='night-sakura'] [data-slot='popover'],
+[data-theme-preset='night-sakura'] .bg-popover {
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+
+/* ==========================================================================
+   Public Header: Seamless Ambient Scrim (No rectangles, no parting lines, 100% clear text)
+   ========================================================================== */
+[data-theme-preset='night-sakura'] header {
+  background: linear-gradient(
+    180deg,
+    rgba(250, 246, 248, 0.9) 0%,
+    rgba(250, 246, 248, 0.5) 55%,
+    transparent 100%
+  ) !important;
+  border: none !important;
+  box-shadow: none !important;
+  height: 5.5rem;
+}
+
+.dark [data-theme-preset='night-sakura'] header {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 7, 16, 0.94) 0%,
+    rgba(10, 7, 16, 0.55) 60%,
+    transparent 100%
+  ) !important;
+}
+
+/* Un-scrolled nav: completely borderless, floating over the feathered scrim */
+[data-theme-preset='night-sakura'] header nav:not([class*='rounded-2xl']) {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+[data-theme-preset='night-sakura'] header nav:not([class*='rounded-2xl']) a,
+[data-theme-preset='night-sakura'] header nav:not([class*='rounded-2xl']) button,
+[data-theme-preset='night-sakura'] header nav:not([class*='rounded-2xl']) span {
+  font-weight: 500;
+  text-shadow: 0 1px 3px rgba(255, 255, 255, 0.85), 0 0 10px rgba(255, 255, 255, 0.6);
+}
+
+.dark [data-theme-preset='night-sakura'] header nav:not([class*='rounded-2xl']) a,
+.dark [data-theme-preset='night-sakura'] header nav:not([class*='rounded-2xl']) button,
+.dark [data-theme-preset='night-sakura'] header nav:not([class*='rounded-2xl']) span {
+  color: #ffffff !important;
+  font-weight: 500;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 12px rgba(0, 0, 0, 0.8);
+}
+
+/* Scrolled nav: floating pill capsule island */
+[data-theme-preset='night-sakura'] header nav[class*='rounded-2xl'] {
+  background: var(--card) !important;
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid var(--border) !important;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.6),
+    0 12px 32px -4px rgba(181, 70, 114, 0.08) !important;
+}
+
+.dark [data-theme-preset='night-sakura'] header nav[class*='rounded-2xl'] {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
+    0 16px 40px -6px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* ==========================================================================
+   Home Hero: Pure Japanese Editorial Artbook Style
+   ========================================================================== */
 .sakura-hero {
   position: relative;
   isolation: isolate;
-  min-height: min(900px, 100svh);
-  display: grid;
+  min-height: min(920px, 100svh);
+  display: flex;
   align-items: center;
   overflow: hidden;
   background: var(--background);
 }
-.sakura-hero-image,
+
+.sakura-hero-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 28% center;
+  z-index: -2;
+  filter: contrast(1.02) saturate(1.03);
+}
+
 .sakura-hero-shade {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   z-index: -1;
-}
-.sakura-hero-image {
-  object-fit: cover;
-  object-position: 35% center;
-}
-.sakura-hero-shade {
   background:
-    linear-gradient(90deg, transparent 20%, #fcf8f6b3 52%, #fcf8f6f5 100%),
-    linear-gradient(0deg, #fcf8f6 0%, transparent 32%);
+    radial-gradient(ellipse 65% 70% at 80% 50%, rgba(250, 246, 248, 0.75) 0%, transparent 75%),
+    linear-gradient(0deg, var(--background) 0%, transparent 16%);
+  pointer-events: none;
 }
+
+.dark .sakura-hero-image {
+  object-position: 68% center;
+}
+
+.dark .sakura-hero-shade {
+  background:
+    radial-gradient(ellipse 65% 70% at 25% 50%, rgba(13, 10, 20, 0.88) 0%, transparent 75%),
+    linear-gradient(0deg, var(--background) 0%, transparent 22%);
+}
+
 .sakura-hero-layout {
-  width: min(100%, 1280px);
+  width: min(100%, 1320px);
   margin-inline: auto;
-  padding: 9rem 3rem 7rem;
+  padding: 8rem 2rem 6rem;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 3rem;
+  align-items: center;
+  gap: 2.5rem;
 }
+
+/* Spring Day: text panel on the right so Kuro is unobstructed on the left */
 .sakura-hero-copy {
   grid-column: 2;
   min-width: 0;
 }
-.sakura-quote {
-  margin: 0;
-  font-family: var(--sakura-serif);
-  font-weight: 500;
-  font-size: clamp(2rem, 3.1vw, 3.1rem);
-  line-height: 1.65;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-.sakura-source {
-  margin-top: 1.25rem;
-  font-size: 0.75rem;
-  color: var(--muted-foreground);
-  letter-spacing: 0.15em;
-}
-.dark .sakura-hero-image {
-  object-position: 65% center;
-}
-.dark .sakura-hero-shade {
-  background:
-    linear-gradient(90deg, #211923f5 0%, #211923cc 38%, #21192320 75%),
-    linear-gradient(0deg, #211923 0%, transparent 45%);
-}
+
+/* Night Sakura: text panel on the left so night tree is on the right */
 .dark .sakura-hero-copy {
   grid-column: 1;
 }
 
+/* Japanese Magazine Editorial Showcase Panel — high legibility & frosted mist */
+.sakura-editorial-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(36px) saturate(160%);
+  -webkit-backdrop-filter: blur(36px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 1.75rem;
+  padding: 2.5rem 2.75rem;
+  box-shadow:
+    0 24px 60px -15px rgba(181, 70, 114, 0.12);
+}
+
+.dark .sakura-editorial-card {
+  background: rgba(15, 10, 22, 0.88);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid rgba(240, 189, 217, 0.2);
+  box-shadow:
+    0 28px 75px -15px rgba(0, 0, 0, 0.85);
+}
+
+.sakura-quote {
+  margin: 0;
+  font-family: var(--sakura-serif);
+  font-weight: 600;
+  font-size: clamp(1.85rem, 2.7vw, 2.75rem);
+  line-height: 1.45;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+}
+
+.dark .sakura-quote {
+  color: #ffffff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+}
+
+.sakura-source {
+  margin: 0;
+  font-size: 0.8125rem;
+  letter-spacing: 0.12em;
+}
+
+/* ==========================================================================
+   Dashboard Overview Banner: Modern Luxury Frosted Glass Showcase
+   ========================================================================== */
 .sakura-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  position: relative;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 1.25rem;
   background: var(--card);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  padding: 2rem 2.25rem;
+  min-height: 160px;
+  display: flex;
+  align-items: center;
 }
-.sakura-overview-copy {
-  padding: 1.75rem 2rem;
+
+.sakura-overview-backdrop {
+  position: absolute;
+  inset-y: 0;
+  right: 0;
+  width: 55%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
 }
-.sakura-overview .sakura-quote {
-  font-size: clamp(1.25rem, 2vw, 1.75rem);
-}
-.sakura-overview .sakura-source {
-  margin-top: 0.75rem;
-}
+
 .sakura-overview-image {
   width: 100%;
   height: 100%;
-  max-height: 210px;
   object-fit: cover;
-  object-position: left center;
+  object-position: 25% center;
 }
+
 .dark .sakura-overview-image {
   object-position: 65% center;
+}
+
+.sakura-overview-mask {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--card) 10%, color-mix(in srgb, var(--card) 75%, transparent) 40%, transparent 100%);
+}
+
+.sakura-overview-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 38rem;
+}
+
+.sakura-overview .sakura-quote {
+  font-size: clamp(1.2rem, 1.8vw, 1.65rem);
+  line-height: 1.4;
+  font-weight: 600;
 }
 
 /* Decoration stays still; functional progress/spinner indicators retain feedback. */
@@ -219,9 +407,8 @@ For commercial licensing, please contact support@quantumnous.com
     min-height: 0;
     display: block;
   }
-  .sakura-hero-image,
-  .dark .sakura-hero-image {
-    height: 54svh;
+  .sakura-hero-image {
+    height: 48svh;
     object-position: 28% center;
   }
   .dark .sakura-hero-image {
@@ -229,40 +416,36 @@ For commercial licensing, please contact support@quantumnous.com
   }
   .sakura-hero-shade,
   .dark .sakura-hero-shade {
-    height: 54svh;
-    background: linear-gradient(0deg, var(--background) 0%, transparent 65%);
+    height: 48svh;
+    background: linear-gradient(0deg, var(--background) 0%, transparent 60%);
   }
   .sakura-hero-layout {
     display: block;
-    padding: 43svh 1.5rem 3rem;
+    padding: 38svh 1rem 2.5rem;
   }
-  .sakura-hero-copy {
-    position: relative;
-    padding-top: 1.5rem;
-    background: var(--background);
+  .sakura-editorial-card {
+    padding: 1.5rem 1.25rem;
+    border-radius: 1.25rem;
   }
   .sakura-quote {
-    font-size: clamp(1.7rem, 5.5vw, 2.3rem);
+    font-size: clamp(1.5rem, 5vw, 2rem);
   }
   .sakura-overview {
-    grid-template-columns: minmax(0, 1fr);
+    padding: 1.5rem 1.25rem;
   }
-  .sakura-overview-copy {
-    padding: 1.25rem;
+  .sakura-overview-backdrop {
+    width: 100%;
+    opacity: 0.35;
   }
-  .sakura-overview-image {
-    height: auto;
-    max-height: none;
-    object-fit: contain;
+  .sakura-overview-mask {
+    background: linear-gradient(180deg, transparent 0%, var(--card) 80%);
   }
 }
 
-/* Stable navigation and attribution surfaces keep text readable over the CG. */
-[data-theme-preset='night-sakura'] header nav {
-  background: color-mix(in srgb, var(--background) 96%, transparent);
-  border-bottom: 1px solid var(--border);
-  transition: none;
-}
-[data-theme-preset='night-sakura'] header > div {
-  transition: none;
+/* Hide header version/update indicator in night-sakura theme */
+[data-theme-preset='night-sakura'] header .system-brand + button,
+[data-theme-preset='night-sakura'] header .system-brand ~ button,
+[data-theme-preset='night-sakura'] header [class*='system-brand'] + button,
+[data-theme-preset='night-sakura'] header [class*='system-brand'] ~ button {
+  display: none !important;
 }
