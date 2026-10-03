@@ -25,121 +25,117 @@ import {
   useState,
 } from 'react'
 
-import { getCookie, setCookie, removeCookie } from '@/lib/cookies'
+import {
+  getBeijingHomeTheme,
+  getNextBeijingThemeChange,
+} from '@/lib/home-theme'
 
 type Theme = 'dark' | 'light' | 'system'
 type ResolvedTheme = Exclude<Theme, 'system'>
 
-const DEFAULT_THEME = 'dark'
-const THEME_COOKIE_NAME = 'vite-ui-theme'
-const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
-
 type ThemeProviderProps = {
   children: React.ReactNode
-  defaultTheme?: Theme
-  storageKey?: string
+  isHome?: boolean
 }
 
 type ThemeProviderState = {
-  defaultTheme: Theme
+  defaultTheme: ResolvedTheme
   resolvedTheme: ResolvedTheme
-  theme: Theme
+  theme: ResolvedTheme
+  isHome: boolean
+  isPreview: boolean
   setTheme: (theme: Theme) => void
   resetTheme: () => void
 }
 
-const initialState: ThemeProviderState = {
-  defaultTheme: DEFAULT_THEME,
-  resolvedTheme: 'dark',
-  theme: DEFAULT_THEME,
-  setTheme: () => null,
-  resetTheme: () => null,
-}
+const ThemeContext = createContext<ThemeProviderState>({
+  defaultTheme: 'light',
+  resolvedTheme: 'light',
+  theme: 'light',
+  isHome: false,
+  isPreview: false,
+  setTheme: () => {},
+  resetTheme: () => {},
+})
 
-const ThemeContext = createContext<ThemeProviderState>(initialState)
-
-function getStoredTheme(storageKey: string, fallback: Theme): ResolvedTheme {
-  try {
-    const storedTheme = getCookie(storageKey)
-    if (storedTheme === 'light' || storedTheme === 'dark') return storedTheme
-  } catch {
-    // Privacy settings may deny access to preference cookies.
-  }
-  return fallback === 'light' ? 'light' : 'dark'
-}
-
-export function ThemeProvider({
-  children,
-  defaultTheme = DEFAULT_THEME,
-  storageKey = THEME_COOKIE_NAME,
-  ...props
-}: ThemeProviderProps) {
-  const [theme, _setTheme] = useState<Theme>(() =>
-    getStoredTheme(storageKey, defaultTheme)
-  )
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
-    getStoredTheme(storageKey, defaultTheme)
-  )
+export function ThemeProvider(props: ThemeProviderProps) {
+  const isHome = props.isHome ?? false
+  const [automaticTheme, setAutomaticTheme] = useState(getBeijingHomeTheme)
+  const [previewTheme, setPreviewTheme] = useState<ResolvedTheme | null>(null)
+  const homeTheme = previewTheme ?? automaticTheme
+  const resolvedTheme = isHome ? homeTheme : 'light'
 
   useEffect(() => {
-    const root = window.document.documentElement
-    const nextResolvedTheme = theme === 'light' ? 'light' : 'dark'
+    let timer: number
+    const refreshTime = () => {
+      const now = Date.now()
+      const nextTheme = getBeijingHomeTheme(now)
+      if (nextTheme !== automaticTheme) {
+        setAutomaticTheme(nextTheme)
+        setPreviewTheme(null)
+      }
+      window.clearTimeout(timer)
+      timer = window.setTimeout(
+        refreshTime,
+        getNextBeijingThemeChange(now) - now
+      )
+    }
+    refreshTime()
+    // Suspended tabs and changed system clocks should recover on return.
+    window.addEventListener('focus', refreshTime)
+    document.addEventListener('visibilitychange', refreshTime)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', refreshTime)
+      document.removeEventListener('visibilitychange', refreshTime)
+    }
+  }, [automaticTheme])
+
+  useEffect(() => {
+    if (!isHome) setPreviewTheme(null)
+  }, [isHome])
+
+  useEffect(() => {
+    const root = document.documentElement
     root.classList.remove('light', 'dark')
-    root.classList.add(nextResolvedTheme)
-    setResolvedTheme(nextResolvedTheme)
+    root.classList.add(resolvedTheme)
+    document.body.dataset.themePage = isHome ? 'home' : 'console'
     document
       .querySelector("meta[name='theme-color']")
       ?.setAttribute(
         'content',
-        nextResolvedTheme === 'dark' ? '#211923' : '#fcf8f6'
+        resolvedTheme === 'dark' ? '#0d0a14' : '#faf6f8'
       )
-  }, [theme])
+  }, [isHome, resolvedTheme])
 
   const setTheme = useCallback(
     (theme: Theme) => {
-      const nextTheme = theme === 'light' ? 'light' : 'dark'
-      _setTheme(nextTheme)
-      try {
-        setCookie(storageKey, nextTheme, THEME_COOKIE_MAX_AGE)
-      } catch {
-        // Keep the current selection usable when persistence is unavailable.
-      }
+      if (!isHome) return
+      setPreviewTheme(theme === 'system' ? null : theme)
     },
-    [storageKey]
+    [isHome]
   )
 
   const resetTheme = useCallback(() => {
-    _setTheme(defaultTheme === 'light' ? 'light' : 'dark')
-    try {
-      removeCookie(storageKey)
-    } catch {
-      // Reset still applies for this visit.
-    }
-  }, [defaultTheme, storageKey])
+    setAutomaticTheme(getBeijingHomeTheme())
+    setPreviewTheme(null)
+  }, [])
 
-  const contextValue = useMemo(
+  const value = useMemo(
     () => ({
-      defaultTheme,
+      defaultTheme: isHome ? automaticTheme : ('light' as const),
       resolvedTheme,
-      resetTheme,
-      theme,
+      theme: resolvedTheme,
+      isHome,
+      isPreview: isHome && previewTheme !== null,
       setTheme,
+      resetTheme,
     }),
-    [defaultTheme, resolvedTheme, resetTheme, theme, setTheme]
+    [automaticTheme, isHome, previewTheme, resolvedTheme, setTheme, resetTheme]
   )
 
-  return (
-    <ThemeContext value={contextValue} {...props}>
-      {children}
-    </ThemeContext>
-  )
+  return <ThemeContext value={value}>{props.children}</ThemeContext>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const useTheme = () => {
-  const context = useContext(ThemeContext)
-
-  if (!context) throw new Error('useTheme must be used within a ThemeProvider')
-
-  return context
-}
+export const useTheme = () => useContext(ThemeContext)

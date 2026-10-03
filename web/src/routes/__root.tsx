@@ -23,6 +23,7 @@ import {
   Outlet,
   redirect,
   useNavigate,
+  useRouterState,
 } from '@tanstack/react-router'
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 import { useEffect } from 'react'
@@ -30,6 +31,7 @@ import { useEffect } from 'react'
 import { NavigationProgress } from '@/components/navigation-progress'
 import { Toaster } from '@/components/ui/sonner'
 import { ThemeCustomizationProvider } from '@/context/theme-customization-provider'
+import { ThemeProvider } from '@/context/theme-provider'
 import { saveAffiliateCode } from '@/features/auth/lib/storage'
 import { GeneralError } from '@/features/errors/general-error'
 import { NotFoundError } from '@/features/errors/not-found-error'
@@ -45,6 +47,9 @@ import { resolveLegacyRoute } from '@/lib/legacy-route'
 import { useAuthStore } from '@/stores/auth-store'
 
 function RootComponent() {
+  const isHome = useRouterState({
+    select: (state) => state.location.pathname === '/',
+  })
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -93,17 +98,19 @@ function RootComponent() {
   )
 
   return (
-    <ThemeCustomizationProvider>
-      <NavigationProgress />
-      <Outlet />
-      <Toaster closeButton duration={5000} position='top-center' richColors />
-      {import.meta.env.MODE === 'development' && (
-        <>
-          <ReactQueryDevtools buttonPosition='bottom-left' />
-          <TanStackRouterDevtools position='bottom-right' />
-        </>
-      )}
-    </ThemeCustomizationProvider>
+    <ThemeProvider isHome={isHome}>
+      <ThemeCustomizationProvider>
+        <NavigationProgress />
+        <Outlet />
+        <Toaster closeButton duration={5000} position='top-center' richColors />
+        {import.meta.env.MODE === 'development' && (
+          <>
+            <ReactQueryDevtools buttonPosition='bottom-left' />
+            <TanStackRouterDevtools position='bottom-right' />
+          </>
+        )}
+      </ThemeCustomizationProvider>
+    </ThemeProvider>
   )
 }
 

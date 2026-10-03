@@ -212,13 +212,15 @@ function RadioGroupItem(props: {
 
 function ThemeConfig() {
   const { t } = useTranslation()
-  const { defaultTheme, theme, setTheme } = useTheme()
+  const { theme, setTheme, isHome, isPreview, resetTheme } = useTheme()
+  if (!isHome) return null
+
   return (
     <div>
       <SectionTitle
         title={t('Theme')}
-        showReset={theme !== defaultTheme}
-        onReset={() => setTheme(defaultTheme)}
+        showReset={isPreview}
+        onReset={resetTheme}
       />
       <Radio
         value={theme}

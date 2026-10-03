@@ -23,9 +23,10 @@ import ReactDOM from 'react-dom/client'
 
 import { installBuildMetadata } from '@/lib/build-metadata'
 import { getCookie } from '@/lib/cookies'
-import '@/lib/dayjs'
 import { applyFaviconToDom } from '@/lib/dom-utils'
+import '@/lib/dayjs'
 import { initializeFrontendCache } from '@/lib/frontend-cache'
+import { getBeijingHomeTheme } from '@/lib/home-theme'
 import { createAppQueryClient } from '@/lib/query-client'
 import { readCachedStatus, statusQueryOptions } from '@/lib/status-query'
 import {
@@ -42,13 +43,14 @@ import { FontProvider } from './context/font-provider'
 // Styles
 import './styles/index.css'
 
-import { ThemeProvider } from './context/theme-provider'
 // Generated Routes
 import { routeTree } from './routeTree.gen'
 
-// Apply saved visual preferences before mounting the application.
+// Apply the home schedule or the spring console before mounting the application.
 try {
-  const theme = getCookie('vite-ui-theme') === 'light' ? 'light' : 'dark'
+  const isHome = window.location.pathname === '/'
+  const theme = isHome ? getBeijingHomeTheme() : 'light'
+  document.body.dataset.themePage = isHome ? 'home' : 'console'
   document.documentElement.classList.remove('light', 'dark')
   document.documentElement.classList.add(theme)
   const preset = getCookie(THEME_COOKIE_KEYS.preset) as ThemePreset | undefined
@@ -57,7 +59,7 @@ try {
       ? preset
       : DEFAULT_THEME_CUSTOMIZATION.preset
 } catch {
-  // Static HTML already carries the default night palette.
+  // Keep the default preset if storage is unavailable.
 }
 
 // VChart theme is driven by our ThemeProvider (html.light/html.dark) via per-chart `theme` prop.
@@ -126,13 +128,11 @@ if (!rootElement.innerHTML) {
   root.render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <FontProvider>
-            <DirectionProvider>
-              <RouterProvider router={router} />
-            </DirectionProvider>
-          </FontProvider>
-        </ThemeProvider>
+        <FontProvider>
+          <DirectionProvider>
+            <RouterProvider router={router} />
+          </DirectionProvider>
+        </FontProvider>
       </QueryClientProvider>
     </StrictMode>
   )

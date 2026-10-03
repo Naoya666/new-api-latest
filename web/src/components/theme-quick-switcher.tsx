@@ -27,7 +27,9 @@ import { cn } from '@/lib/utils'
 
 export function ThemeQuickSwitcher() {
   const { t } = useTranslation()
-  const { theme, setTheme } = useTheme()
+  const { theme, setTheme, isHome } = useTheme()
+
+  if (!isHome) return null
 
   return (
     <div className='px-2 pt-1.5 pb-1'>

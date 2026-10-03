@@ -25,7 +25,7 @@ import {
 } from '@tanstack/react-router'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { ThemeCustomizationProvider } from '@/context/theme-customization-provider'
 import { ThemeProvider, useTheme } from '@/context/theme-provider'
@@ -37,10 +37,12 @@ let client: QueryClient
 beforeEach(() => {
   document.cookie = 'vite-ui-theme=; max-age=0; path=/'
   document.cookie = 'theme_preset=; max-age=0; path=/'
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-03T12:00:00Z'))
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 })
 afterEach(() => {
   client.clear()
+  vi.restoreAllMocks()
 })
 
 function HomePreview() {
@@ -65,7 +67,7 @@ async function renderHero(docsLink = 'https://example.com/guide') {
   await router.load()
   return render(
     <QueryClientProvider client={client}>
-      <ThemeProvider>
+      <ThemeProvider isHome>
         <ThemeCustomizationProvider>
           <RouterProvider router={router} />
         </ThemeCustomizationProvider>

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Check, Moon, Sun } from 'lucide-react'
+import { Check, Clock, Moon, Sun } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -31,7 +31,9 @@ import { cn } from '@/lib/utils'
 
 export function ThemeSwitch() {
   const { t } = useTranslation()
-  const { theme, setTheme } = useTheme()
+  const { theme, setTheme, isHome, isPreview, resetTheme } = useTheme()
+
+  if (!isHome) return null
 
   return (
     <DropdownMenu modal={false}>
@@ -43,18 +45,29 @@ export function ThemeSwitch() {
         <span className='sr-only'>{t('Toggle theme')}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end'>
+        <DropdownMenuItem onClick={resetTheme}>
+          <Clock size={14} aria-hidden='true' />
+          {t('Follow Beijing time')}
+          <Check size={14} className={cn('ms-auto', isPreview && 'hidden')} />
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setTheme('light')}>
-          {t('Spring Day')}{' '}
+          {t('Preview Spring Day')}{' '}
           <Check
             size={14}
-            className={cn('ms-auto', theme !== 'light' && 'hidden')}
+            className={cn(
+              'ms-auto',
+              (!isPreview || theme !== 'light') && 'hidden'
+            )}
           />
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setTheme('dark')}>
-          {t('Night Sakura')}
+          {t('Preview Night Sakura')}
           <Check
             size={14}
-            className={cn('ms-auto', theme !== 'dark' && 'hidden')}
+            className={cn(
+              'ms-auto',
+              (!isPreview || theme !== 'dark') && 'hidden'
+            )}
           />
         </DropdownMenuItem>
       </DropdownMenuContent>
