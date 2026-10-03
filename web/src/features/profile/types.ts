@@ -222,6 +222,8 @@ export interface CheckinStats {
 export interface CheckinStatusResponse {
   /** Whether check-in feature is enabled */
   enabled: boolean
+  min_quota: number
+  max_quota: number
   quota_threshold: number
   timezone: string
   current_quota: number

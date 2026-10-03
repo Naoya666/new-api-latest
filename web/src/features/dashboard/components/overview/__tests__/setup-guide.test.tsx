@@ -36,6 +36,10 @@ import { OverviewDashboard } from '../overview-dashboard'
 const storageKey = 'dashboard_overview_setup_guide_expanded'
 let client: QueryClient
 let keyLookupError: Error | null
+let checkinEnabled: boolean
+let totalCheckins: number
+let checkinError: boolean
+let checkinWait: Promise<void> | null
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -52,7 +56,21 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false } },
   })
   keyLookupError = null
+  checkinEnabled = true
+  totalCheckins = 1
+  checkinError = false
+  checkinWait = null
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (String(url).startsWith('/api/user/checkin?')) {
+      if (checkinWait) await checkinWait
+      if (checkinError) throw new Error('Check-in unavailable')
+      return {
+        data: {
+          success: true,
+          data: { stats: { total_checkins: totalCheckins } },
+        },
+      }
+    }
     switch (url) {
       case '/api/token/?p=1&size=10':
         if (keyLookupError) throw keyLookupError
@@ -68,6 +86,7 @@ beforeEach(() => {
         return {
           data: {
             data: {
+              checkin_enabled: checkinEnabled,
               api_info_enabled: false,
               announcements_enabled: false,
               faq_enabled: false,
@@ -107,6 +126,73 @@ async function renderOverview() {
 }
 
 describe('overview setup guide', () => {
+  it('keeps the other setup steps available while check-in status is pending', async () => {
+    let completeLookup: (() => void) | undefined
+    checkinWait = new Promise<void>((resolve) => {
+      completeLookup = resolve
+    })
+    await renderOverview()
+    await screen.findByRole('button', { name: 'Hide setup guide' })
+    expect(screen.getByRole('link', { name: /Create API Key/ })).toBeVisible()
+    expect(screen.getByRole('link', { name: /Send a request/ })).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Setup guide' })
+    ).not.toBeInTheDocument()
+    await act(async () => {
+      completeLookup?.()
+    })
+    expect(
+      await screen.findByRole('button', { name: 'Setup guide' })
+    ).toBeVisible()
+  })
+
+  it('links to profile and keeps check-in incomplete despite balance and past usage', async () => {
+    totalCheckins = 0
+    await renderOverview()
+    const link = await screen.findByRole('link', {
+      name: /Check in.*Visit your profile/,
+    })
+    expect(link).toHaveAttribute('href', '/profile')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Hide setup guide' })
+    )
+    expect(screen.getByText('Setup progress: 2/3')).toBeVisible()
+    totalCheckins = 1
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['checkin-status'] })
+    })
+    expect(
+      await screen.findByRole('button', { name: 'Setup guide' })
+    ).toBeVisible()
+  })
+
+  it('does not request check-in status or block completion when check-in is disabled', async () => {
+    checkinEnabled = false
+    await renderOverview()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Setup guide' })
+    )
+    expect(
+      screen.getByRole('link', { name: /Check-in is currently unavailable/ })
+    ).toHaveAttribute('href', '/profile')
+    expect(
+      vi
+        .mocked(api.get)
+        .mock.calls.some(([url]) => String(url).startsWith('/api/user/checkin'))
+    ).toBe(false)
+  })
+
+  it('does not claim completion when check-in status fails', async () => {
+    checkinError = true
+    await renderOverview()
+    expect(
+      await screen.findByRole('button', { name: 'Hide setup guide' })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Setup guide' })
+    ).not.toBeInTheDocument()
+  })
+
   it('shows usage first and only a header entry when setup is complete', async () => {
     await renderOverview()
 
@@ -187,7 +273,7 @@ describe('overview setup guide', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Hide setup guide' })
     )
-    expect(screen.getByText('Setup progress: 1/3')).toBeVisible()
+    expect(screen.getByText('Setup progress: 2/3')).toBeVisible()
     expect(
       screen.getByText('Setup guide is collapsed. Expand it anytime.')
     ).toBeVisible()

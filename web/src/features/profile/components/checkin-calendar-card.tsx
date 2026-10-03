@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CalendarDays,
   ChevronDown,
@@ -46,6 +46,7 @@ import dayjs from '@/lib/dayjs'
 import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { getCheckinStatus, performCheckin } from '../api'
 import type { CheckinRecord } from '../types'
@@ -61,7 +62,9 @@ export function CheckinCalendarCard({
   turnstileEnabled,
   turnstileSiteKey,
 }: CheckinCalendarCardProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const queryClient = useQueryClient()
+  useSystemConfigStore((state) => state.config.currency)
   const [currentMonth, setCurrentMonth] = useState(() => {
     const now = new Date()
     return new Date(now.getFullYear(), now.getMonth(), 1)
@@ -83,7 +86,7 @@ export function CheckinCalendarCard({
   const {
     data: checkinData,
     isLoading,
-    refetch,
+    isError,
   } = useQuery({
     queryKey: ['checkin-status', currentMonthStr],
     queryFn: async () => {
@@ -115,13 +118,83 @@ export function CheckinCalendarCard({
     )
   }, [checkinData?.stats?.records])
 
-  const todayString = useMemo(() => {
-    const d = new Date()
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  }, [])
-
+  let timezoneValid = false
+  let todayString = ''
+  if (
+    typeof checkinData?.timezone === 'string' &&
+    checkinData.timezone.trim()
+  ) {
+    try {
+      todayString = new Intl.DateTimeFormat('en-CA', {
+        timeZone: checkinData.timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date())
+      timezoneValid = true
+    } catch {
+      // Do not substitute a browser timezone for an invalid server configuration.
+    }
+  }
+  const rulesAvailable =
+    !isError &&
+    checkinData?.enabled === true &&
+    timezoneValid &&
+    [
+      checkinData.min_quota,
+      checkinData.max_quota,
+      checkinData.quota_threshold,
+    ].every((quota) => Number.isSafeInteger(quota) && quota >= 0) &&
+    checkinData.min_quota <= checkinData.max_quota
   const checkedToday = checkinData?.stats?.checked_in_today === true
-  const canCheckin = checkinData?.can_checkin !== false
+  const canCheckin = rulesAvailable && checkinData?.can_checkin === true
+  let formattedRules: string[] = []
+  if (rulesAvailable && checkinData) {
+    const quotas = [
+      checkinData.min_quota,
+      checkinData.max_quota,
+      checkinData.quota_threshold,
+    ]
+    let locale = i18n.language
+    if (locale === 'zhCN') locale = 'zh-CN'
+    if (locale === 'zhTW') locale = 'zh-TW'
+    const options = {
+      digitsLarge: 8,
+      digitsSmall: 8,
+      abbreviate: false,
+      locale,
+    }
+    const amounts = quotas.map((quota) =>
+      formatQuotaWithCurrency(quota, options)
+    )
+    const zero = formatQuotaWithCurrency(0, options)
+    const ambiguousRange = quotas[0] !== quotas[1] && amounts[0] === amounts[1]
+    formattedRules = amounts.map((amount, index) => {
+      if (
+        (index < 2 && ambiguousRange) ||
+        (quotas[index] > 0 && amount === zero)
+      ) {
+        return t('{{amount}} ({{quota}} raw quota units)', {
+          amount,
+          quota: quotas[index],
+        })
+      }
+      return amount
+    })
+  }
+  let rewardRule = t('Check-in rules are temporarily unavailable')
+  if (rulesAvailable && checkinData) {
+    rewardRule =
+      checkinData.min_quota === checkinData.max_quota
+        ? t('Each check-in grants a fixed {{amount}} in free usage credits', {
+            amount: formattedRules[0],
+          })
+        : t(
+            'Each check-in randomly grants {{min}}–{{max}} in free usage credits (inclusive)',
+            { min: formattedRules[0], max: formattedRules[1] }
+          )
+  }
+
   const todayAward = checkinRecordsMap[todayString]
 
   useEffect(() => {
@@ -143,6 +216,7 @@ export function CheckinCalendarCard({
 
   const doCheckin = useCallback(
     async (token?: string) => {
+      if (!canCheckin || checkedToday || checkinLoading) return
       setCheckinLoading(true)
       try {
         const res = await performCheckin(token)
@@ -150,7 +224,7 @@ export function CheckinCalendarCard({
           toast.success(
             `${t('Check-in successful! Received')} ${formatQuotaWithCurrency(res.data.quota_awarded)}`
           )
-          refetch()
+          await queryClient.invalidateQueries({ queryKey: ['checkin-status'] })
           setTurnstileModalVisible(false)
         } else {
           if (!token && shouldTriggerTurnstile(res.message)) {
@@ -172,7 +246,15 @@ export function CheckinCalendarCard({
         setCheckinLoading(false)
       }
     },
-    [refetch, shouldTriggerTurnstile, t, turnstileSiteKey]
+    [
+      canCheckin,
+      checkedToday,
+      checkinLoading,
+      queryClient,
+      shouldTriggerTurnstile,
+      t,
+      turnstileSiteKey,
+    ]
   )
 
   const handlePrevMonth = () => {
@@ -229,7 +311,7 @@ export function CheckinCalendarCard({
   if (isLoading) {
     return (
       <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-        <div className='p-6'>
+        <div className='p-6' role='status' aria-label={t('Loading...')}>
           <div className='flex items-start justify-between gap-4'>
             <div className='flex items-center gap-3'>
               <Skeleton className='h-10 w-10 rounded-xl' />
@@ -240,6 +322,8 @@ export function CheckinCalendarCard({
             </div>
             <Skeleton className='h-9 w-28 rounded-md' />
           </div>
+          <Skeleton className='mt-4 h-4 w-full' />
+          <Skeleton className='mt-2 h-4 w-full' />
         </div>
       </Card>
     )
@@ -250,7 +334,7 @@ export function CheckinCalendarCard({
     checkinButtonLabel = t('Loading...')
   } else if (checkedToday) {
     checkinButtonLabel = t('Checked in')
-  } else if (!canCheckin) {
+  } else if (rulesAvailable && !canCheckin) {
     checkinButtonLabel = t('Quota threshold reached')
   }
 
@@ -293,6 +377,7 @@ export function CheckinCalendarCard({
             <button
               type='button'
               className='flex min-w-0 flex-1 items-start gap-3 rounded-lg text-left whitespace-normal outline-none'
+              aria-expanded={!collapsed}
               onClick={() => setCollapsed((v) => !v)}
             >
               <IconBadge tone='neutral' size='lg' className='sm:size-11'>
@@ -320,10 +405,10 @@ export function CheckinCalendarCard({
                     )}
                   </span>
                 </div>
-                <p className='text-muted-foreground mt-1 line-clamp-2 text-xs sm:text-sm'>
+                <p className='text-muted-foreground mt-1 text-xs sm:text-sm'>
                   {checkedToday && todayAward !== undefined
                     ? `${t('Today')} +${formatQuotaWithCurrency(todayAward)}`
-                    : t('Check in daily to receive random quota rewards')}
+                    : rewardRule}
                 </p>
               </div>
             </button>
@@ -331,7 +416,7 @@ export function CheckinCalendarCard({
               onClick={() => doCheckin()}
               disabled={checkinLoading || checkedToday || !canCheckin}
               title={
-                !canCheckin
+                rulesAvailable && !canCheckin
                   ? t('Your quota must be below the check-in threshold')
                   : undefined
               }
@@ -340,6 +425,25 @@ export function CheckinCalendarCard({
             >
               {checkinButtonLabel}
             </Button>
+          </div>
+          <div className='text-muted-foreground mt-3 space-y-1 text-xs wrap-break-word sm:text-sm'>
+            {checkedToday && <p>{rewardRule}</p>}
+            {rulesAvailable && (
+              <>
+                <p>
+                  {t(
+                    'Balance before check-in must be below {{threshold}}; at or above this value, check-in is unavailable',
+                    { threshold: formattedRules[2] }
+                  )}
+                </p>
+                <p>
+                  {t(
+                    'Rewards are added directly to your usage credits. One check-in per day in {{timezone}}',
+                    { timezone: checkinData?.timezone }
+                  )}
+                </p>
+              </>
+            )}
           </div>
         </div>
 
@@ -478,9 +582,7 @@ export function CheckinCalendarCard({
 
                 <div className='bg-muted/30 text-muted-foreground rounded-lg border p-3 text-xs'>
                   <ul className='list-disc space-y-1 pl-5'>
-                    <li>
-                      {t('Check in daily to receive random quota rewards')}
-                    </li>
+                    <li>{rewardRule}</li>
                     <li>
                       {t('Rewards will be added directly to your balance')}
                     </li>

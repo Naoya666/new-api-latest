@@ -26,7 +26,7 @@ import {
   ChevronUp,
   Circle,
   Copy,
-  CreditCard,
+  CalendarDays,
   FileText,
   KeyRound,
   ListChecks,
@@ -50,7 +50,9 @@ import { Button } from '@/components/ui/button'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { fetchTokenKey, getApiKeys } from '@/features/keys/api'
 import type { ApiKey } from '@/features/keys/types'
+import { getCheckinStatus } from '@/features/profile/api'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { useStatus } from '@/hooks/use-status'
 import { getUserModels } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import { MOTION_TRANSITION } from '@/lib/motion'
@@ -87,6 +89,7 @@ const SETUP_GUIDE_CODE_PATTERN = [
 type DashboardActionPath =
   | '/keys'
   | '/wallet'
+  | '/profile'
   | '/playground'
   | '/channels'
   | '/usage-logs'
@@ -477,8 +480,27 @@ export function OverviewDashboard() {
   >(() => getSavedSetupGuideExpanded())
 
   const requestCount = Number(user?.request_count ?? 0)
-  const remainQuota = Number(user?.quota ?? 0)
-  const usedQuota = Number(user?.used_quota ?? 0)
+  const { status } = useStatus()
+  const checkinEnabled = status?.checkin_enabled === true
+  const checkinMonth = new Date()
+  const checkinMonthStr = `${checkinMonth.getFullYear()}-${String(checkinMonth.getMonth() + 1).padStart(2, '0')}`
+  const checkinQuery = useQuery({
+    queryKey: ['checkin-status', checkinMonthStr],
+    queryFn: async () => {
+      const result = requireServerSuccess(
+        await getCheckinStatus(checkinMonthStr)
+      )
+      if (!result.data) throw new Error('Missing check-in status')
+      return result.data
+    },
+    enabled: checkinEnabled,
+    staleTime: 30000,
+  })
+  const checkinCompleted =
+    Boolean(status) &&
+    (!checkinEnabled ||
+      (!checkinQuery.isError &&
+        (checkinQuery.data?.stats?.total_checkins ?? 0) > 0))
   const isAdmin = Boolean(user?.role && user.role >= ROLE.ADMIN)
 
   const apiKeysQuery = useQuery({
@@ -514,11 +536,15 @@ export function OverviewDashboard() {
         completed: Boolean(preferredKey),
       },
       {
-        title: t('Add credits'),
-        description: t('Keep enough balance before production traffic'),
-        to: '/wallet',
-        icon: CreditCard,
-        completed: remainQuota > 0 || usedQuota > 0,
+        title: checkinEnabled
+          ? t('Check in')
+          : t('Check-in is currently unavailable'),
+        description: checkinEnabled
+          ? t('Visit your profile to check in and claim free usage credits')
+          : t('Visit your profile for account details'),
+        to: '/profile',
+        icon: CalendarDays,
+        completed: checkinCompleted,
       },
       {
         title: t('Send a request'),
@@ -528,7 +554,7 @@ export function OverviewDashboard() {
         completed: requestCount > 0,
       },
     ],
-    [preferredKey, remainQuota, requestCount, t, usedQuota]
+    [preferredKey, checkinEnabled, checkinCompleted, requestCount, t]
   )
 
   const quickActions = useMemo<QuickAction[]>(
