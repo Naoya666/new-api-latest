@@ -24,14 +24,29 @@ import { Button } from '@/components/ui/button'
 
 interface HeroButtonsProps {
   isAuthenticated: boolean
+  consoleEntry?: boolean
 }
 
 /**
  * Hero section action buttons
  */
-export function HeroButtons({ isAuthenticated }: HeroButtonsProps) {
+export function HeroButtons(props: HeroButtonsProps) {
   const { t } = useTranslation()
-  if (isAuthenticated) {
+  if (props.consoleEntry) {
+    return (
+      <Button
+        size='lg'
+        role='link'
+        nativeButton={false}
+        className='h-11 px-5'
+        render={<Link to='/dashboard' />}
+      >
+        {t('Enter Console')}{' '}
+        <ArrowRight className='ml-2 size-4' aria-hidden='true' />
+      </Button>
+    )
+  }
+  if (props.isAuthenticated) {
     return (
       <Button size='lg' render={<Link to='/dashboard' />}>
         {t('Go to Dashboard')} <ArrowRight className='ml-2 h-5 w-5' />

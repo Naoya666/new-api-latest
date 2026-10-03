@@ -22,9 +22,11 @@ import { ArrowRight, BookOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { useThemeCustomization } from '@/context/theme-customization-provider'
 import { useStatus } from '@/hooks/use-status'
 
 import { HeroTerminalDemo } from '../hero-terminal-demo'
+import { SakuraHero } from './sakura-hero'
 
 interface HeroProps {
   className?: string
@@ -46,6 +48,12 @@ const MoreIcon = () => (
 )
 
 export function Hero(props: HeroProps) {
+  const { customization } = useThemeCustomization()
+  if (customization.preset === 'night-sakura') return <SakuraHero {...props} />
+  return <GatewayHero {...props} />
+}
+
+function GatewayHero(props: HeroProps) {
   const { t } = useTranslation()
   const { status } = useStatus()
   const docsUrl =

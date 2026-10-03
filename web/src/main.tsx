@@ -22,23 +22,44 @@ import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 
 import { installBuildMetadata } from '@/lib/build-metadata'
-import { applyFaviconToDom } from '@/lib/dom-utils'
+import { getCookie } from '@/lib/cookies'
 import '@/lib/dayjs'
+import { applyFaviconToDom } from '@/lib/dom-utils'
 import { initializeFrontendCache } from '@/lib/frontend-cache'
 import { createAppQueryClient } from '@/lib/query-client'
 import { readCachedStatus, statusQueryOptions } from '@/lib/status-query'
+import {
+  DEFAULT_THEME_CUSTOMIZATION,
+  THEME_COOKIE_KEYS,
+  THEME_PRESET_VALUES,
+  type ThemePreset,
+} from '@/lib/theme-customization'
 
 import { DirectionProvider } from './context/direction-provider'
-import { FontProvider } from './context/font-provider'
-import { ThemeProvider } from './context/theme-provider'
 import './i18n/config'
-// Generated Routes
-import { routeTree } from './routeTree.gen'
+import { FontProvider } from './context/font-provider'
 
 // Styles
 import './styles/index.css'
 
-// Ensure VChart theme is initialized before any chart mounts (prevents white default theme flash)
+import { ThemeProvider } from './context/theme-provider'
+// Generated Routes
+import { routeTree } from './routeTree.gen'
+
+// Apply saved visual preferences before mounting the application.
+try {
+  const theme = getCookie('vite-ui-theme') === 'light' ? 'light' : 'dark'
+  document.documentElement.classList.remove('light', 'dark')
+  document.documentElement.classList.add(theme)
+  const preset = getCookie(THEME_COOKIE_KEYS.preset) as ThemePreset | undefined
+  document.body.dataset.themePreset =
+    preset && THEME_PRESET_VALUES.has(preset)
+      ? preset
+      : DEFAULT_THEME_CUSTOMIZATION.preset
+} catch {
+  // Static HTML already carries the default night palette.
+}
+
 // VChart theme is driven by our ThemeProvider (html.light/html.dark) via per-chart `theme` prop.
 initializeFrontendCache()
 installBuildMetadata()

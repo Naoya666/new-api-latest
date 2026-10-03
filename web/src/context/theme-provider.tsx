@@ -30,10 +30,9 @@ import { getCookie, setCookie, removeCookie } from '@/lib/cookies'
 type Theme = 'dark' | 'light' | 'system'
 type ResolvedTheme = Exclude<Theme, 'system'>
 
-const DEFAULT_THEME = 'system'
+const DEFAULT_THEME = 'dark'
 const THEME_COOKIE_NAME = 'vite-ui-theme'
 const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
-const THEMES = new Set<Theme>(['dark', 'light', 'system'])
 
 type ThemeProviderProps = {
   children: React.ReactNode
@@ -51,7 +50,7 @@ type ThemeProviderState = {
 
 const initialState: ThemeProviderState = {
   defaultTheme: DEFAULT_THEME,
-  resolvedTheme: 'light',
+  resolvedTheme: 'dark',
   theme: DEFAULT_THEME,
   setTheme: () => null,
   resetTheme: () => null,
@@ -59,20 +58,14 @@ const initialState: ThemeProviderState = {
 
 const ThemeContext = createContext<ThemeProviderState>(initialState)
 
-function getSystemTheme(): ResolvedTheme {
-  if (typeof window === 'undefined') return 'light'
-  return window.matchMedia('(prefers-color-scheme: dark)').matches
-    ? 'dark'
-    : 'light'
-}
-
-function resolveTheme(theme: Theme): ResolvedTheme {
-  return theme === 'system' ? getSystemTheme() : theme
-}
-
-function getStoredTheme(storageKey: string, fallback: Theme): Theme {
-  const storedTheme = getCookie(storageKey) as Theme | undefined
-  return storedTheme && THEMES.has(storedTheme) ? storedTheme : fallback
+function getStoredTheme(storageKey: string, fallback: Theme): ResolvedTheme {
+  try {
+    const storedTheme = getCookie(storageKey)
+    if (storedTheme === 'light' || storedTheme === 'dark') return storedTheme
+  } catch {
+    // Privacy settings may deny access to preference cookies.
+  }
+  return fallback === 'light' ? 'light' : 'dark'
 }
 
 export function ThemeProvider({
@@ -85,38 +78,43 @@ export function ThemeProvider({
     getStoredTheme(storageKey, defaultTheme)
   )
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
-    resolveTheme(getStoredTheme(storageKey, defaultTheme))
+    getStoredTheme(storageKey, defaultTheme)
   )
 
   useEffect(() => {
     const root = window.document.documentElement
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-
-    const applyTheme = () => {
-      const nextResolvedTheme = theme === 'system' ? getSystemTheme() : theme
-      root.classList.remove('light', 'dark')
-      root.classList.add(nextResolvedTheme)
-      setResolvedTheme(nextResolvedTheme)
-    }
-
-    applyTheme()
-
-    mediaQuery.addEventListener('change', applyTheme)
-
-    return () => mediaQuery.removeEventListener('change', applyTheme)
+    const nextResolvedTheme = theme === 'light' ? 'light' : 'dark'
+    root.classList.remove('light', 'dark')
+    root.classList.add(nextResolvedTheme)
+    setResolvedTheme(nextResolvedTheme)
+    document
+      .querySelector("meta[name='theme-color']")
+      ?.setAttribute(
+        'content',
+        nextResolvedTheme === 'dark' ? '#211923' : '#fcf8f6'
+      )
   }, [theme])
 
   const setTheme = useCallback(
     (theme: Theme) => {
-      setCookie(storageKey, theme, THEME_COOKIE_MAX_AGE)
-      _setTheme(theme)
+      const nextTheme = theme === 'light' ? 'light' : 'dark'
+      _setTheme(nextTheme)
+      try {
+        setCookie(storageKey, nextTheme, THEME_COOKIE_MAX_AGE)
+      } catch {
+        // Keep the current selection usable when persistence is unavailable.
+      }
     },
     [storageKey]
   )
 
   const resetTheme = useCallback(() => {
-    removeCookie(storageKey)
-    _setTheme(defaultTheme)
+    _setTheme(defaultTheme === 'light' ? 'light' : 'dark')
+    try {
+      removeCookie(storageKey)
+    } catch {
+      // Reset still applies for this visit.
+    }
   }, [defaultTheme, storageKey])
 
   const contextValue = useMemo(

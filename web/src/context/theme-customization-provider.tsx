@@ -50,8 +50,12 @@ function readCookie<T extends string>(
   allowed: ReadonlySet<T>,
   fallback: T
 ): T {
-  const value = getCookie(name)
-  return value && allowed.has(value as T) ? (value as T) : fallback
+  try {
+    const value = getCookie(name)
+    return value && allowed.has(value as T) ? (value as T) : fallback
+  } catch {
+    return fallback
+  }
 }
 
 function applyAttribute(name: string, value: string | null) {
@@ -136,10 +140,7 @@ export function ThemeCustomizationProvider(props: {
   // Mirror state to the <body> via data-* attributes so theme-presets.css can
   // override CSS variables at the right cascade layer.
   useEffect(() => {
-    applyAttribute(
-      'data-theme-preset',
-      preset === DEFAULT_THEME_CUSTOMIZATION.preset ? null : preset
-    )
+    applyAttribute('data-theme-preset', preset)
   }, [preset])
 
   // Font is the one axis where we resolve before writing the attribute:
@@ -172,10 +173,11 @@ export function ThemeCustomizationProvider(props: {
 
   const setPreset = useCallback((value: ThemePreset) => {
     _setPreset(value)
-    if (value === DEFAULT_THEME_CUSTOMIZATION.preset) {
-      removeCookie(THEME_COOKIE_KEYS.preset)
-    } else {
+    try {
+      // Persist even the original default preset so a deliberate selection survives.
       setCookie(THEME_COOKIE_KEYS.preset, value, COOKIE_MAX_AGE)
+    } catch {
+      // The selected preset still applies for this visit.
     }
   }, [])
 

@@ -16,8 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Monitor, Sun, MoonStar } from 'lucide-react'
-import { motion } from 'motion/react'
+import { Radio } from '@base-ui/react/radio'
+import { RadioGroup } from '@base-ui/react/radio-group'
+import { Sun, MoonStar } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -37,93 +38,41 @@ export function ThemeQuickSwitcher() {
         >
           {t('Theme')}
         </span>
-        <div
-          role='radiogroup'
+        <RadioGroup
+          value={theme}
+          onValueChange={setTheme}
           aria-labelledby='theme-switcher-label'
           className='border-muted/50 bg-muted/40 inline-flex w-auto items-center gap-1.5 rounded-lg border px-1.5 py-1'
         >
-          <Button
-            variant='ghost'
-            size='icon'
-            role='radio'
-            aria-label={t('System')}
-            aria-checked={theme === 'system'}
-            onClick={() => setTheme('system')}
-            className={cn(
-              'relative size-7',
-              theme === 'system' && 'text-accent-foreground'
-            )}
-          >
-            {theme === 'system' && (
-              <motion.span
-                layoutId='theme-switcher-active'
-                className='bg-accent ring-border absolute inset-0 rounded-md ring-1'
-                transition={{
-                  type: 'spring',
-                  stiffness: 500,
-                  damping: 30,
-                  mass: 0.2,
-                }}
-                animate={{ rotate: 360 }}
-              />
-            )}
-            <Monitor className='relative z-10 size-[0.95rem]' />
-          </Button>
-          <Button
-            variant='ghost'
-            size='icon'
-            role='radio'
-            aria-label={t('Light')}
-            aria-checked={theme === 'light'}
-            onClick={() => setTheme('light')}
+          <Radio.Root
+            render={<Button variant='ghost' size='icon' />}
+            aria-label={t('Spring Day')}
+            value='light'
             className={cn(
               'relative size-7',
               theme === 'light' && 'text-accent-foreground'
             )}
           >
             {theme === 'light' && (
-              <motion.span
-                layoutId='theme-switcher-active'
-                className='bg-accent ring-border absolute inset-0 rounded-md ring-1'
-                transition={{
-                  type: 'spring',
-                  stiffness: 500,
-                  damping: 30,
-                  mass: 0.2,
-                }}
-                animate={{ rotate: 360 }}
-              />
+              <span className='bg-accent ring-border absolute inset-0 rounded-md ring-1' />
             )}
             <Sun className='relative z-10 size-[0.95rem]' />
-          </Button>
-          <Button
-            variant='ghost'
-            size='icon'
-            role='radio'
-            aria-label={t('Dark')}
-            aria-checked={theme === 'dark'}
-            onClick={() => setTheme('dark')}
+          </Radio.Root>
+          <Radio.Root
+            render={<Button variant='ghost' size='icon' />}
+            aria-label={t('Night Sakura')}
+            value='dark'
             className={cn(
               'relative size-7',
               theme === 'dark' && 'text-accent-foreground'
             )}
           >
             {theme === 'dark' && (
-              <motion.span
-                layoutId='theme-switcher-active'
-                className='bg-accent ring-border absolute inset-0 rounded-md ring-1'
-                transition={{
-                  type: 'spring',
-                  stiffness: 500,
-                  damping: 30,
-                  mass: 0.2,
-                }}
-                animate={{ rotate: 360 }}
-              />
+              <span className='bg-accent ring-border absolute inset-0 rounded-md ring-1' />
             )}
             <MoonStar className='relative z-10 size-[0.95rem]' />
-          </Button>
-        </div>
+          </Radio.Root>
+        </RadioGroup>
       </div>
     </div>
   )

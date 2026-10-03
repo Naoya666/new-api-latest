@@ -1,0 +1,268 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+/* Static spring/night palette, shared by the existing business components. */
+[data-theme-preset='night-sakura'] {
+  --background: #fcf8f6;
+  --foreground: #443341;
+  --card: #fffdfc;
+  --card-foreground: #443341;
+  --popover: #fffdfc;
+  --popover-foreground: #443341;
+  --primary: #a9476c;
+  --primary-foreground: #ffffff;
+  --secondary: #f3e5eb;
+  --secondary-foreground: #443341;
+  --muted: #f4ecef;
+  --muted-foreground: #756270;
+  --accent: #f3e1e9;
+  --accent-foreground: #923957;
+  --border: #dfcbd5;
+  --input: #c5a9b9;
+  --ring: #a9476c;
+  --sidebar: #f7eff2;
+  --sidebar-foreground: #443341;
+  --sidebar-primary: #a9476c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #efdae4;
+  --sidebar-accent-foreground: #923957;
+  --sidebar-border: #dfcbd5;
+  --sidebar-ring: #a9476c;
+  --chart-1: #a9476c;
+  --chart-2: #287866;
+  --chart-3: #536faf;
+  --chart-4: #936621;
+  --chart-5: #8060a0;
+  --success: #287866;
+  --success-foreground: #ffffff;
+  --warning: #936621;
+  --warning-foreground: #ffffff;
+  --info: #536faf;
+  --info-foreground: #ffffff;
+  --destructive: #b53646;
+  --destructive-foreground: #ffffff;
+  --neutral: #756270;
+  --neutral-foreground: #ffffff;
+  --radius: 0.75rem;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+  --sakura-serif:
+    'Songti SC', 'STSong', 'SimSun', 'Noto Serif CJK SC', Georgia, serif;
+  --font-serif: var(--sakura-serif);
+}
+
+.dark [data-theme-preset='night-sakura'] {
+  --background: #211923;
+  --foreground: #f4edf3;
+  --card: #302634;
+  --card-foreground: #f4edf3;
+  --popover: #302634;
+  --popover-foreground: #f4edf3;
+  --primary: #e8b6d2;
+  --primary-foreground: #211923;
+  --secondary: #3b2e3e;
+  --secondary-foreground: #f4edf3;
+  --muted: #382d3c;
+  --muted-foreground: #bcaebf;
+  --accent: #463345;
+  --accent-foreground: #f0c6df;
+  --border: #514253;
+  --input: #88748a;
+  --ring: #e8b6d2;
+  --sidebar: #29202c;
+  --sidebar-foreground: #f4edf3;
+  --sidebar-primary: #e8b6d2;
+  --sidebar-primary-foreground: #211923;
+  --sidebar-accent: #463345;
+  --sidebar-accent-foreground: #f0c6df;
+  --sidebar-border: #514253;
+  --sidebar-ring: #e8b6d2;
+  --chart-1: #e8b6d2;
+  --chart-2: #87c4ae;
+  --chart-3: #a6bddc;
+  --chart-4: #d6bc8e;
+  --chart-5: #c1a5d8;
+  --success: #87c4ae;
+  --success-foreground: #211923;
+  --warning: #d6bc8e;
+  --warning-foreground: #211923;
+  --info: #a6bddc;
+  --info-foreground: #211923;
+  --destructive: #f0a1ac;
+  --destructive-foreground: #211923;
+  --neutral: #bcaebf;
+  --neutral-foreground: #211923;
+}
+
+.sakura-hero {
+  position: relative;
+  isolation: isolate;
+  min-height: min(900px, 100svh);
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  background: var(--background);
+}
+.sakura-hero-image,
+.sakura-hero-shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.sakura-hero-image {
+  object-fit: cover;
+  object-position: 35% center;
+}
+.sakura-hero-shade {
+  background:
+    linear-gradient(90deg, transparent 20%, #fcf8f6b3 52%, #fcf8f6f5 100%),
+    linear-gradient(0deg, #fcf8f6 0%, transparent 32%);
+}
+.sakura-hero-layout {
+  width: min(100%, 1280px);
+  margin-inline: auto;
+  padding: 9rem 3rem 7rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3rem;
+}
+.sakura-hero-copy {
+  grid-column: 2;
+  min-width: 0;
+}
+.sakura-quote {
+  margin: 0;
+  font-family: var(--sakura-serif);
+  font-weight: 500;
+  font-size: clamp(2rem, 3.1vw, 3.1rem);
+  line-height: 1.65;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.sakura-source {
+  margin-top: 1.25rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  letter-spacing: 0.15em;
+}
+.dark .sakura-hero-image {
+  object-position: 65% center;
+}
+.dark .sakura-hero-shade {
+  background:
+    linear-gradient(90deg, #211923f5 0%, #211923cc 38%, #21192320 75%),
+    linear-gradient(0deg, #211923 0%, transparent 45%);
+}
+.dark .sakura-hero-copy {
+  grid-column: 1;
+}
+
+.sakura-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.sakura-overview-copy {
+  padding: 1.75rem 2rem;
+}
+.sakura-overview .sakura-quote {
+  font-size: clamp(1.25rem, 2vw, 1.75rem);
+}
+.sakura-overview .sakura-source {
+  margin-top: 0.75rem;
+}
+.sakura-overview-image {
+  width: 100%;
+  height: 100%;
+  max-height: 210px;
+  object-fit: cover;
+  object-position: left center;
+}
+.dark .sakura-overview-image {
+  object-position: 65% center;
+}
+
+/* Decoration stays still; functional progress/spinner indicators retain feedback. */
+[data-theme-preset='night-sakura'] [data-slot='card'],
+[data-theme-preset='night-sakura'] [data-slot='table'] tbody tr {
+  animation: none !important;
+  transform: none !important;
+  transition: none !important;
+}
+[data-theme-preset='night-sakura'] .auto-group-flow-border {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .sakura-hero {
+    min-height: 0;
+    display: block;
+  }
+  .sakura-hero-image,
+  .dark .sakura-hero-image {
+    height: 54svh;
+    object-position: 28% center;
+  }
+  .dark .sakura-hero-image {
+    object-position: 65% center;
+  }
+  .sakura-hero-shade,
+  .dark .sakura-hero-shade {
+    height: 54svh;
+    background: linear-gradient(0deg, var(--background) 0%, transparent 65%);
+  }
+  .sakura-hero-layout {
+    display: block;
+    padding: 43svh 1.5rem 3rem;
+  }
+  .sakura-hero-copy {
+    position: relative;
+    padding-top: 1.5rem;
+    background: var(--background);
+  }
+  .sakura-quote {
+    font-size: clamp(1.7rem, 5.5vw, 2.3rem);
+  }
+  .sakura-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sakura-overview-copy {
+    padding: 1.25rem;
+  }
+  .sakura-overview-image {
+    height: auto;
+    max-height: none;
+    object-fit: contain;
+  }
+}
+
+/* Stable navigation and attribution surfaces keep text readable over the CG. */
+[data-theme-preset='night-sakura'] header nav {
+  background: color-mix(in srgb, var(--background) 96%, transparent);
+  border-bottom: 1px solid var(--border);
+  transition: none;
+}
+[data-theme-preset='night-sakura'] header > div {
+  transition: none;
+}
