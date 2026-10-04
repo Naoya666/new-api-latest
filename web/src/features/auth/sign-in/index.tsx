@@ -76,22 +76,35 @@ export function SignIn() {
             <span>明日の光 ▶</span>
           </div>
 
-          {!status?.self_use_mode_enabled &&
-            status?.register_enabled !== false && (
-              <p className='mt-3 text-xs text-muted-foreground'>
-                {t("Don't have a ticket?")}{' '}
-                <Link
-                  to='/sign-up'
-                  className='text-primary hover:underline font-medium'
-                >
-                  {t('Go to Ticket Counter')} ({t('Buy Ticket')})
-                </Link>
-                .
-              </p>
-            )}
+          {/* Station Mode Switcher Tabs */}
+          <div className='mt-3.5 grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1 text-xs border border-border/40'>
+            <div className='flex items-center justify-center gap-1.5 rounded-md bg-background px-3 py-1.5 font-medium text-primary shadow-xs'>
+              <span className='h-1.5 w-1.5 rounded-full bg-primary' />
+              <span>{t('Board Train')}（{t('Sign in')}）</span>
+            </div>
+            <Link
+              to='/sign-up'
+              className='flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-medium text-muted-foreground hover:text-foreground hover:bg-background/50 transition-colors'
+            >
+              <span>{t('Ticket Counter')}（{t('Buy Ticket')}）</span>
+            </Link>
+          </div>
         </div>
 
         <UserAuthForm redirectTo={redirect} />
+
+        {/* Navigation to ticket counter (sign up) */}
+        <div className='mt-5 border-t border-border/50 pt-4 text-center'>
+          <p className='text-xs text-muted-foreground'>
+            {t("Don't have a ticket?")}{' '}
+            <Link
+              to='/sign-up'
+              className='font-medium text-primary hover:underline ml-1'
+            >
+              {t('Go to Ticket Counter')} ({t('Buy Ticket')}) →
+            </Link>
+          </p>
+        </div>
 
         <TermsFooter
           variant='sign-in'

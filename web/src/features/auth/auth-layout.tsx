@@ -88,14 +88,6 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           </div>
         </Link>
 
-        {/* Station Stop Indicator Plaque */}
-        <div className='hidden md:flex items-center gap-2 rounded-full border border-border/80 bg-background/60 px-4 py-1.5 text-xs text-muted-foreground shadow-xs backdrop-blur-md'>
-          <span className='text-muted-foreground/80'>◀ 春の夢</span>
-          <span className='h-3 w-px bg-border' />
-          <span className='font-medium text-primary font-serif'>刻の終着駅</span>
-          <span className='h-3 w-px bg-border' />
-          <span className='text-muted-foreground/80'>未来へ ▶</span>
-        </div>
 
         <Link
           to='/'

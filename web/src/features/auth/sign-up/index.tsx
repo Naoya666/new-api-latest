@@ -65,19 +65,35 @@ export function SignUp() {
             「请在此处登记，领取开往终着站的单程车票」
           </p>
 
-          <p className='mt-3 text-xs text-muted-foreground'>
-            {t('Already have a ticket?')}{' '}
+          {/* Station Mode Switcher Tabs */}
+          <div className='mt-3.5 grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1 text-xs border border-border/40'>
             <Link
               to='/sign-in'
-              className='text-primary hover:underline font-medium'
+              className='flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-medium text-muted-foreground hover:text-foreground hover:bg-background/50 transition-colors'
             >
-              {t('Go to Bench to Board')} ({t('Board Train')})
+              <span>{t('Board Train')}（{t('Sign in')}）</span>
             </Link>
-            .
-          </p>
+            <div className='flex items-center justify-center gap-1.5 rounded-md bg-background px-3 py-1.5 font-medium text-primary shadow-xs'>
+              <span className='h-1.5 w-1.5 rounded-full bg-primary' />
+              <span>{t('Ticket Counter')}（{t('Buy Ticket')}）</span>
+            </div>
+          </div>
         </div>
 
         <SignUpForm />
+
+        {/* Navigation back to station boarding bench (sign in) */}
+        <div className='mt-5 border-t border-border/50 pt-4 text-center'>
+          <p className='text-xs text-muted-foreground'>
+            {t('Already have a ticket?')}{' '}
+            <Link
+              to='/sign-in'
+              className='font-medium text-primary hover:underline ml-1'
+            >
+              {t('Go to Bench to Board')} ({t('Board Train')}) →
+            </Link>
+          </p>
+        </div>
 
         <TermsFooter
           variant='sign-up'
