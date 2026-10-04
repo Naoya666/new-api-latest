@@ -37,6 +37,37 @@ const PERIOD_DESCRIPTIONS: Record<RankingPeriod, string> = {
 
 const TOOLTIP_MAX_ROWS = 10
 
+/**
+ * Harmonic Sakura color palettes for stacked model series:
+ * Matches the traditional Japanese aesthetic tones (桜色、撫子、藤紫、霞青、松緑、旧金)
+ * of Sakura, Moyu, perfectly integrating with both Spring Day and Night Sakura themes.
+ */
+const SAKURA_CHART_PALETTE_LIGHT = [
+  '#b54672', // 深樱粉 (Deep sakura crimson - primary brand color)
+  '#d9779f', // 抚子粉 (Nadeshiko blush pink)
+  '#536faf', // 雾蓝 (Misty wisteria blue)
+  '#8a608d', // 藤紫 (Wisteria violet)
+  '#287866', // 松绿 (Pine celadon)
+  '#936621', // 旧金 (Old gold amber)
+  '#c45c76', // 蔷薇 (Rose crimson)
+  '#5d76a3', // 霞青 (Kasumi blue)
+  '#e8a4c4', // 浅樱 (Pale sakura)
+  '#458b74', // 柳青 (Sage bamboo)
+]
+
+const SAKURA_CHART_PALETTE_DARK = [
+  '#f0bdd9', // 夜樱粉 (Night sakura pink - dark primary brand color)
+  '#b882a8', // 红藤 (Beni-fuji soft rose)
+  '#9ec1dd', // 浅雾蓝 (Soft misty blue)
+  '#c2a0db', // 浅藤紫 (Soft lavender wisteria)
+  '#82c4ae', // 浅松绿 (Celadon sage)
+  '#dab785', // 浅旧金 (Pale gold)
+  '#e28ba6', // 珊瑚樱 (Coral sakura)
+  '#7db4c8', // 朝露蓝 (Morning dew blue)
+  '#a785b8', // 桔梗紫 (Bellflower purple)
+  '#f5cadc', // 樱雪 (Sakura snow)
+]
+
 type ModelsSectionProps = {
   history: ModelHistorySeries
   rows: ModelRanking[]
@@ -87,6 +118,10 @@ export function ModelsSection(props: ModelsSectionProps) {
       seriesField: 'model',
       stack: true,
       legends: { visible: false },
+      color:
+        resolvedTheme === 'dark'
+          ? SAKURA_CHART_PALETTE_DARK
+          : SAKURA_CHART_PALETTE_LIGHT,
       axes: [
         {
           orient: 'bottom',
@@ -161,7 +196,7 @@ export function ModelsSection(props: ModelsSectionProps) {
       },
       animationAppear: { duration: 500 },
     }
-  }, [chartGridColor, chartTextColor, orderedPoints, t])
+  }, [chartGridColor, chartTextColor, orderedPoints, resolvedTheme, t])
 
   return (
     <section className='bg-card overflow-hidden rounded-lg border'>

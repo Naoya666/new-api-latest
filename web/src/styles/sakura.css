@@ -181,7 +181,7 @@ For commercial licensing, please contact support@quantumnous.com
 /* ==========================================================================
    Public Header: Seamless Ambient Scrim (No rectangles, no parting lines, 100% clear text)
    ========================================================================== */
-[data-theme-preset='night-sakura'] header {
+[data-theme-preset='night-sakura'] header[data-slot='public-header'] {
   background: linear-gradient(
     180deg,
     rgba(250, 246, 248, 0.9) 0%,
@@ -193,7 +193,7 @@ For commercial licensing, please contact support@quantumnous.com
   height: 5.5rem;
 }
 
-.dark [data-theme-preset='night-sakura'] header {
+.dark [data-theme-preset='night-sakura'] header[data-slot='public-header'] {
   background: linear-gradient(
     180deg,
     rgba(10, 7, 16, 0.94) 0%,
@@ -203,18 +203,24 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 /* Un-scrolled nav: completely borderless, floating over the feathered scrim */
-[data-theme-preset='night-sakura'] header nav:not([class*='rounded-2xl']) {
+[data-theme-preset='night-sakura']
+  header[data-slot='public-header']
+  nav:not([class*='rounded-2xl']) {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
 
-[data-theme-preset='night-sakura'] header nav:not([class*='rounded-2xl']) a,
+[data-theme-preset='night-sakura']
+  header[data-slot='public-header']
+  nav:not([class*='rounded-2xl']) a,
 [data-theme-preset='night-sakura']
   header
   nav:not([class*='rounded-2xl'])
   button,
-[data-theme-preset='night-sakura'] header nav:not([class*='rounded-2xl']) span {
+[data-theme-preset='night-sakura']
+  header[data-slot='public-header']
+  nav:not([class*='rounded-2xl']) span {
   font-weight: 500;
   text-shadow:
     0 1px 3px rgba(255, 255, 255, 0.85),
@@ -244,7 +250,9 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 /* Scrolled nav: floating pill capsule island */
-[data-theme-preset='night-sakura'] header nav[class*='rounded-2xl'] {
+[data-theme-preset='night-sakura']
+  header[data-slot='public-header']
+  nav[class*='rounded-2xl'] {
   background: var(--card) !important;
   backdrop-filter: blur(28px) saturate(160%);
   -webkit-backdrop-filter: blur(28px) saturate(160%);
@@ -254,7 +262,9 @@ For commercial licensing, please contact support@quantumnous.com
     0 12px 32px -4px rgba(181, 70, 114, 0.08) !important;
 }
 
-.dark [data-theme-preset='night-sakura'] header nav[class*='rounded-2xl'] {
+.dark [data-theme-preset='night-sakura']
+  header[data-slot='public-header']
+  nav[class*='rounded-2xl'] {
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
     0 16px 40px -6px rgba(0, 0, 0, 0.6) !important;

@@ -28,6 +28,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ThemeCustomizationProvider } from '@/context/theme-customization-provider'
 import { ThemeProvider } from '@/context/theme-provider'
+import {
+  formatBillingCurrencyFromUSD,
+  formatCurrencyFromUSD,
+  getCurrencyLabel,
+} from '@/lib/currency'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { Footer } from '../footer'
@@ -170,6 +175,32 @@ describe('PublicHeader version presentation', () => {
         'button[aria-label*="version" i], button[aria-label*="版本" i]'
       )
     ).toBeInTheDocument()
+  })
+})
+
+describe('Night Sakura currency and layout integration', () => {
+  it('formats currency as chocolate (🍫) when night-sakura theme preset is active', () => {
+    document.body.setAttribute('data-theme-preset', 'night-sakura')
+    expect(formatCurrencyFromUSD(10)).toContain('🍫')
+    expect(formatBillingCurrencyFromUSD(3)).toContain('🍫')
+    expect(getCurrencyLabel()).toBe('🍫')
+    document.body.removeAttribute('data-theme-preset')
+  })
+
+  it('formats currency as USD ($) when standard theme preset is active', () => {
+    document.body.setAttribute('data-theme-preset', 'default')
+    expect(formatCurrencyFromUSD(10)).toBe('$10')
+    expect(formatBillingCurrencyFromUSD(3)).toBe('$3')
+    expect(getCurrencyLabel()).toBe('USD')
+    document.body.removeAttribute('data-theme-preset')
+  })
+
+  it('renders PublicHeader with data-slot="public-header"', async () => {
+    const view = await renderWithProviders(<PublicHeader />)
+    const header = view.container.querySelector(
+      'header[data-slot="public-header"]'
+    )
+    expect(header).toBeInTheDocument()
   })
 })
 

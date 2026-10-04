@@ -184,6 +184,16 @@ function getConfig(): CurrencyConfig {
   }
 }
 
+function isNightSakuraTheme(): boolean {
+  if (typeof document !== 'undefined') {
+    const preset =
+      document.body?.getAttribute('data-theme-preset') ||
+      document.documentElement?.getAttribute('data-theme-preset')
+    return preset === 'night-sakura'
+  }
+  return false
+}
+
 function getDisplayMeta(config: CurrencyConfig): DisplayMeta {
   switch (config.quotaDisplayType) {
     case 'CNY':
@@ -206,6 +216,13 @@ function getDisplayMeta(config: CurrencyConfig): DisplayMeta {
       }
     case 'USD':
     default:
+      if (isNightSakuraTheme()) {
+        return {
+          kind: 'custom',
+          symbol: '🍫',
+          exchangeRate: 1,
+        }
+      }
       return {
         kind: 'currency',
         symbol: '$',
@@ -218,6 +235,13 @@ function getDisplayMeta(config: CurrencyConfig): DisplayMeta {
 function getBillingDisplayMeta(config: CurrencyConfig): DisplayMeta {
   const meta = getDisplayMeta(config)
   if (meta.kind === 'tokens') {
+    if (isNightSakuraTheme()) {
+      return {
+        kind: 'custom',
+        symbol: '🍫',
+        exchangeRate: 1,
+      }
+    }
     return {
       kind: 'currency',
       symbol: '$',
@@ -557,7 +581,7 @@ export function getCurrencyLabel(): string {
       return meta.kind === 'custom' ? meta.symbol : 'Custom'
     case 'USD':
     default:
-      return 'USD'
+      return isNightSakuraTheme() ? '🍫' : 'USD'
   }
 }
 
