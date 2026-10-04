@@ -503,3 +503,301 @@ For commercial licensing, please contact support@quantumnous.com
 [data-theme-preset='night-sakura'] header [class*='system-brand'] ~ button {
   display: none !important;
 }
+
+/* ==========================================================================
+   Waiting Room (待合室) & Theme Auth Cards
+   ========================================================================== */
+@keyframes sakura-petal-drift {
+  0% {
+    transform: translate3d(0, -20px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(140px, 105vh, 0) rotate(380deg);
+    opacity: 0;
+  }
+}
+
+.sakura-petal {
+  position: absolute;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 35% 35%,
+    #ffd5e8 0%,
+    #f0bdd9 60%,
+    #df9bc2 100%
+  );
+  border-radius: 80% 20% 75% 25% / 75% 25% 75% 25%;
+  filter: drop-shadow(0 2px 4px rgba(181, 70, 114, 0.2));
+  animation: sakura-petal-drift linear infinite;
+  z-index: 1;
+}
+
+/* Base Frosted Glass Waiting Room Card */
+.station-auth-card {
+  position: relative;
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 24px 60px -12px rgba(181, 70, 114, 0.12),
+    0 0 0 1px rgba(223, 198, 211, 0.35);
+}
+
+.dark .station-auth-card {
+  background: rgba(18, 13, 26, 0.82);
+  border: 1px solid rgba(240, 189, 217, 0.18);
+  box-shadow:
+    0 24px 60px -12px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(240, 189, 217, 0.12);
+}
+
+/* 1. Station Waiting Bench & Stop Sign Card */
+.station-bench-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.station-bench-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #b54672, #df9bc2, #b54672);
+}
+
+.dark .station-bench-card::before {
+  background: linear-gradient(90deg, #f0bdd9, #a6bddc, #f0bdd9);
+}
+
+/* 2. Ticket Counter Card (售票台) */
+.ticket-booth-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.ticket-booth-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: repeating-linear-gradient(
+    90deg,
+    #b54672 0,
+    #b54672 16px,
+    #ebdbe3 16px,
+    #ebdbe3 24px
+  );
+}
+
+.dark .ticket-booth-card::before {
+  background: repeating-linear-gradient(
+    90deg,
+    #f0bdd9 0,
+    #f0bdd9 16px,
+    #30243e 16px,
+    #30243e 24px
+  );
+}
+
+/* 3. Letter Envelope Card (信封) */
+.letter-envelope-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.letter-envelope-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: repeating-linear-gradient(
+    135deg,
+    #b54672 0,
+    #b54672 12px,
+    transparent 12px,
+    transparent 16px,
+    #536faf 16px,
+    #536faf 28px,
+    transparent 28px,
+    transparent 32px
+  );
+}
+
+.dark .letter-envelope-card::before {
+  background: repeating-linear-gradient(
+    135deg,
+    #f0bdd9 0,
+    #f0bdd9 12px,
+    transparent 12px,
+    transparent 16px,
+    #a6bddc 16px,
+    #a6bddc 28px,
+    transparent 28px,
+    transparent 32px
+  );
+}
+
+
+/* ==========================================================================
+   Waiting Room (待合室) & Theme Auth Cards
+   ========================================================================== */
+@keyframes sakura-petal-drift {
+  0% {
+    transform: translate3d(0, -20px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(140px, 105vh, 0) rotate(380deg);
+    opacity: 0;
+  }
+}
+
+.sakura-petal {
+  position: absolute;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 35% 35%,
+    #ffd5e8 0%,
+    #f0bdd9 60%,
+    #df9bc2 100%
+  );
+  border-radius: 80% 20% 75% 25% / 75% 25% 75% 25%;
+  filter: drop-shadow(0 2px 4px rgba(181, 70, 114, 0.2));
+  animation: sakura-petal-drift linear infinite;
+  z-index: 1;
+}
+
+/* Base Frosted Glass Waiting Room Card */
+.station-auth-card {
+  position: relative;
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 24px 60px -12px rgba(181, 70, 114, 0.12),
+    0 0 0 1px rgba(223, 198, 211, 0.35);
+}
+
+.dark .station-auth-card {
+  background: rgba(18, 13, 26, 0.82);
+  border: 1px solid rgba(240, 189, 217, 0.18);
+  box-shadow:
+    0 24px 60px -12px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(240, 189, 217, 0.12);
+}
+
+/* 1. Station Waiting Bench & Stop Sign Card */
+.station-bench-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.station-bench-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #b54672, #df9bc2, #b54672);
+}
+
+.dark .station-bench-card::before {
+  background: linear-gradient(90deg, #f0bdd9, #a6bddc, #f0bdd9);
+}
+
+/* 2. Ticket Counter Card (售票台) */
+.ticket-booth-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.ticket-booth-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: repeating-linear-gradient(
+    90deg,
+    #b54672 0,
+    #b54672 16px,
+    #ebdbe3 16px,
+    #ebdbe3 24px
+  );
+}
+
+.dark .ticket-booth-card::before {
+  background: repeating-linear-gradient(
+    90deg,
+    #f0bdd9 0,
+    #f0bdd9 16px,
+    #30243e 16px,
+    #30243e 24px
+  );
+}
+
+/* 3. Letter Envelope Card (信封) */
+.letter-envelope-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.letter-envelope-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: repeating-linear-gradient(
+    135deg,
+    #b54672 0,
+    #b54672 12px,
+    transparent 12px,
+    transparent 16px,
+    #536faf 16px,
+    #536faf 28px,
+    transparent 28px,
+    transparent 32px
+  );
+}
+
+.dark .letter-envelope-card::before {
+  background: repeating-linear-gradient(
+    135deg,
+    #f0bdd9 0,
+    #f0bdd9 12px,
+    transparent 12px,
+    transparent 16px,
+    #a6bddc 16px,
+    #a6bddc 28px,
+    transparent 28px,
+    transparent 32px
+  );
+}
+

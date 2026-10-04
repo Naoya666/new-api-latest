@@ -26,29 +26,61 @@ export function ForgotPassword() {
   const { t } = useTranslation()
   return (
     <AuthLayout>
-      <div className='w-full space-y-8'>
-        <div className='space-y-3'>
-          <h2 className='text-center text-2xl font-semibold tracking-tight sm:text-left'>
-            {t('Forgot password')}
-          </h2>
-          <p className='text-muted-foreground text-left text-sm sm:text-base'>
-            {t(
-              'Enter your registered email and we will send you a link to reset your password.'
-            )}
-          </p>
-          <p className='text-muted-foreground text-left text-sm sm:text-base'>
-            {t("Don't have an account?")}{' '}
-            <Link
-              to='/sign-up'
-              className='hover:text-primary font-medium underline underline-offset-4'
-            >
-              {t('Sign up')}
-            </Link>
-            .
+      <div className='station-auth-card letter-envelope-card w-full p-6 sm:p-8 backdrop-blur-xl'>
+        {/* Envelope Header & Postage Stamp */}
+        <div className='mb-6 border-b border-border/60 pb-5'>
+          <div className='flex items-start justify-between gap-3'>
+            <div>
+              <div className='flex items-center gap-2 mb-1'>
+                <span className='inline-flex items-center gap-1 rounded-md bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary border border-primary/25'>
+                  PAR AVION · 航空書簡
+                </span>
+                <span className='text-xs text-muted-foreground tracking-widest uppercase'>
+                  LETTER
+                </span>
+              </div>
+              <h2 className='text-2xl font-bold tracking-tight text-foreground font-serif'>
+                {t('A Letter to the Future')}
+              </h2>
+              <p className='text-xs text-muted-foreground font-serif mt-1 flex items-center gap-1'>
+                <span>寄信人：</span>
+                <span className='font-medium text-primary'>{t('Postman of the Dream Dormitory')}</span>
+              </p>
+            </div>
+
+            {/* Vintage Sakura Postage Stamp */}
+            <div className='hidden sm:flex flex-col items-center justify-center border-2 border-dashed border-primary/45 rounded-md px-2 py-1 text-center bg-primary/10 text-primary shadow-xs' aria-hidden='true'>
+              <div className='flex items-center gap-0.5 text-[8px] font-serif tracking-wider'>
+                <span>🌸</span>
+                <span>夢之寝所</span>
+              </div>
+              <span className='text-[10px] font-bold font-mono my-0.5'>80¥</span>
+              <span className='text-[7px] font-mono opacity-75'>POSTMARK</span>
+            </div>
+          </div>
+
+          <p className='mt-3 text-xs text-muted-foreground/90 font-serif leading-relaxed'>
+            写下你最初登记的信箱地址，邮差将穿越时间的长廊，为你寻回遗失的车票与密码。
           </p>
         </div>
 
         <ForgotPasswordForm className='space-y-0' />
+
+        {/* Back navigation */}
+        <div className='mt-6 pt-4 border-t border-border/50 flex items-center justify-between text-xs text-muted-foreground'>
+          <Link
+            to='/sign-in'
+            className='hover:text-primary transition-colors flex items-center gap-1 font-medium'
+          >
+            <span>← {t('Go to Bench to Board')}</span>
+          </Link>
+          <Link
+            to='/sign-up'
+            className='hover:text-primary transition-colors'
+          >
+            <span>{t('Go to Ticket Counter')} →</span>
+          </Link>
+        </div>
       </div>
     </AuthLayout>
   )

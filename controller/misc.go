@@ -229,11 +229,36 @@ func SendEmailVerification(c *gin.Context) {
 	}
 	code := common.GenerateVerificationCode(6)
 	common.RegisterVerificationCodeWithKey(email, code, common.EmailVerificationPurpose)
-	subject := fmt.Sprintf("%s邮箱验证邮件", common.SystemName)
-	content := fmt.Sprintf("<p>您好，你正在进行%s邮箱验证。</p>"+
-		"<p>您的验证码为: <strong>%s</strong></p>"+
-		"<p>验证码 %d 分钟内有效，如果不是本人操作，请忽略。</p>", common.SystemName, code, common.VerificationValidMinutes)
-	err = common.SendEmail(subject, email, content)
+	subject := fmt.Sprintf("「投递给未来的一封信笺（Letter）」- %s邮箱验证", common.SystemName)
+	content := fmt.Sprintf(`<div style="margin: 0; padding: 30px 15px; background: #faf4f7; font-family: 'Songti SC', 'STSong', 'SimSun', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div style="max-width: 580px; margin: 0 auto; background: #fffdfa; border: 1px solid #ebdbe3; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(181, 70, 114, 0.08);">
+    <div style="background: linear-gradient(135deg, #b54672 0%%, #d46f97 100%%); padding: 24px 28px; color: #ffffff;">
+      <div style="font-size: 11px; letter-spacing: 2px; opacity: 0.9; text-transform: uppercase;">TOKI NO SHŪCHAKUEKI · LETTER</div>
+      <h1 style="margin: 6px 0 0; font-size: 20px; font-weight: 600; letter-spacing: 0.5px;">投递给未来的一封信笺（Letter）</h1>
+    </div>
+    <div style="padding: 28px 28px 24px; line-height: 1.85; font-size: 15px; color: #382735;">
+      <p style="margin: 0 0 16px; font-weight: 500;">致 漫长旅途中的旅人：</p>
+      <p style="margin: 0 0 16px; color: #554452;">
+        见字如晤。<br>
+        你在「刻の終着駅」售票台办理乘车凭证时，寄来的邮箱验证信笺已妥善送达。<br>
+        这是你在梦之寝所登记的验证码印记：
+      </p>
+      <div style="text-align: center; margin: 24px 0;">
+        <span style="display: inline-block; background: #fbf7f9; border: 2px dashed #b54672; color: #b54672; padding: 12px 32px; border-radius: 12px; font-size: 26px; font-weight: bold; letter-spacing: 8px;">
+          %s
+        </span>
+      </div>
+      <p style="margin: 0 0 24px; font-size: 12px; color: #9c8996;">
+        ※ 本验证码将在 <strong>%d 分钟</strong> 内有效。如果不是本人操作，请忽略此信笺。
+      </p>
+      <div style="border-top: 1px dashed #ebdbe3; padding-top: 16px; text-align: right; color: #7f6a79; font-size: 13px;">
+        <div style="font-weight: 600; color: #b54672;">梦之寝所的邮差 敬上</div>
+        <div style="font-size: 12px; color: #a4919e; margin-top: 4px;">——《樱花萌放》· 刻の終着駅</div>
+      </div>
+    </div>
+  </div>
+</div>`, code, common.VerificationValidMinutes)
+	err = common.SendEmailWithSender("梦之寝所的邮差", subject, email, content)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -255,12 +280,42 @@ func SendPasswordResetEmail(c *gin.Context) {
 		code := common.GenerateVerificationCode(0)
 		common.RegisterVerificationCodeWithKey(email, code, common.PasswordResetPurpose)
 		link := fmt.Sprintf("%s/user/reset?email=%s&token=%s", system_setting.ServerAddress, email, code)
-		subject := fmt.Sprintf("%s密码重置", common.SystemName)
-		content := fmt.Sprintf("<p>您好，你正在进行%s密码重置。</p>"+
-			"<p>点击 <a href='%s'>此处</a> 进行密码重置。</p>"+
-			"<p>如果链接无法点击，请尝试点击下面的链接或将其复制到浏览器中打开：<br> %s </p>"+
-			"<p>重置链接 %d 分钟内有效，如果不是本人操作，请忽略。</p>", common.SystemName, link, link, common.VerificationValidMinutes)
-		err := common.SendEmail(subject, email, content)
+		subject := fmt.Sprintf("「投递给未来的一封信笺（Letter）」- %s密码重置", common.SystemName)
+		content := fmt.Sprintf(`<div style="margin: 0; padding: 30px 15px; background: #faf4f7; font-family: 'Songti SC', 'STSong', 'SimSun', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div style="max-width: 580px; margin: 0 auto; background: #fffdfa; border: 1px solid #ebdbe3; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(181, 70, 114, 0.08);">
+    <div style="background: linear-gradient(135deg, #b54672 0%%, #d46f97 100%%); padding: 24px 28px; color: #ffffff;">
+      <div style="font-size: 11px; letter-spacing: 2px; opacity: 0.9; text-transform: uppercase;">TOKI NO SHŪCHAKUEKI · LETTER</div>
+      <h1 style="margin: 6px 0 0; font-size: 20px; font-weight: 600; letter-spacing: 0.5px;">投递给未来的一封信笺（Letter）</h1>
+    </div>
+    <div style="padding: 28px 28px 24px; line-height: 1.85; font-size: 15px; color: #382735;">
+      <p style="margin: 0 0 16px; font-weight: 500;">致 漫长旅途中的旅人：</p>
+      <p style="margin: 0 0 16px; color: #554452;">
+        见字如晤。<br>
+        你在「刻の終着駅」候车室中遗落的通行印记，我们已妥善为你寻回。<br>
+        这是一封自梦之寝所投递给未来的信笺，请收下这份开启记忆的钥匙：
+      </p>
+      <div style="text-align: center; margin: 28px 0;">
+        <a href="%s" style="display: inline-block; background: #b54672; color: #ffffff; text-decoration: none; padding: 12px 36px; border-radius: 9999px; font-weight: 500; font-size: 15px; box-shadow: 0 4px 14px rgba(181, 70, 114, 0.35); letter-spacing: 0.5px;">
+          登车重置密码（Reset Password）
+        </a>
+      </div>
+      <p style="margin: 0 0 8px; font-size: 13px; color: #7f6a79;">
+        若上述链接无法直接点击，请尝试复制下方凭证链接至浏览器中打开：
+      </p>
+      <p style="margin: 0 0 20px; font-size: 12px; word-break: break-all; background: #fbf7f9; padding: 12px 14px; border-radius: 8px; border: 1px dashed #dfc6d3; color: #b54672;">
+        %s
+      </p>
+      <p style="margin: 0 0 24px; font-size: 12px; color: #9c8996;">
+        ※ 本封信笺内的重置凭证将在 <strong>%d 分钟</strong> 内有效。若这并非你的祈愿，请任由它随风飘散，无需介怀。
+      </p>
+      <div style="border-top: 1px dashed #ebdbe3; padding-top: 16px; text-align: right; color: #7f6a79; font-size: 13px;">
+        <div style="font-weight: 600; color: #b54672;">梦之寝所的邮差 敬上</div>
+        <div style="font-size: 12px; color: #a4919e; margin-top: 4px;">——《樱花萌放》· 刻の終着駅</div>
+      </div>
+    </div>
+  </div>
+</div>`, link, link, common.VerificationValidMinutes)
+		err := common.SendEmailWithSender("梦之寝所的邮差", subject, email, content)
 		if err != nil {
 			logger.LogError(c.Request.Context(), fmt.Sprintf("failed to send password reset email to %s: %s", email, err.Error()))
 		}

@@ -75,7 +75,31 @@ func newSMTPClient(addr string) (*smtp.Client, error) {
 	return client, nil
 }
 
+func formatSenderHeader(senderName string, fromEmail string) string {
+	if senderName == "" {
+		senderName = SystemName
+	}
+	if senderName == "" {
+		return fmt.Sprintf("From: <%s>\r\n", fromEmail)
+	}
+	hasNonASCII := false
+	for i := 0; i < len(senderName); i++ {
+		if senderName[i] > 127 {
+			hasNonASCII = true
+			break
+		}
+	}
+	if hasNonASCII {
+		return fmt.Sprintf("From: =?UTF-8?B?%s?= <%s>\r\n", base64.StdEncoding.EncodeToString([]byte(senderName)), fromEmail)
+	}
+	return fmt.Sprintf("From: %s <%s>\r\n", senderName, fromEmail)
+}
+
 func SendEmail(subject string, receiver string, content string) error {
+	return SendEmailWithSender("", subject, receiver, content)
+}
+
+func SendEmailWithSender(senderName string, subject string, receiver string, content string) error {
 	if SMTPFrom == "" { // for compatibility
 		SMTPFrom = SMTPAccount
 	}
@@ -87,13 +111,14 @@ func SendEmail(subject string, receiver string, content string) error {
 		return fmt.Errorf("SMTP 服务器未配置")
 	}
 	encodedSubject := fmt.Sprintf("=?UTF-8?B?%s?=", base64.StdEncoding.EncodeToString([]byte(subject)))
+	fromHeader := formatSenderHeader(senderName, SMTPFrom)
 	mail := []byte(fmt.Sprintf("To: %s\r\n"+
-		"From: %s <%s>\r\n"+
+		"%s"+
 		"Subject: %s\r\n"+
 		"Date: %s\r\n"+
 		"Message-ID: %s\r\n"+ // 添加 Message-ID 头
 		"Content-Type: text/html; charset=UTF-8\r\n\r\n%s\r\n",
-		receiver, SystemName, SMTPFrom, encodedSubject, time.Now().Format(time.RFC1123Z), id, content))
+		receiver, fromHeader, encodedSubject, time.Now().Format(time.RFC1123Z), id, content))
 	auth := getSMTPAuth()
 	addr := fmt.Sprintf("%s:%d", SMTPServer, SMTPPort)
 	to := strings.Split(receiver, ";")

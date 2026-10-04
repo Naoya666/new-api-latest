@@ -31,18 +31,47 @@ export function SignUp() {
 
   return (
     <AuthLayout>
-      <div className='w-full space-y-8'>
-        <div className='space-y-2'>
-          <h2 className='text-center text-2xl font-semibold tracking-tight sm:text-left'>
-            {t('Create an account')}
-          </h2>
-          <p className='text-muted-foreground text-left text-sm sm:text-base'>
-            {t('Already have an account?')}{' '}
+      <div className='station-auth-card ticket-booth-card w-full p-6 sm:p-8 backdrop-blur-xl'>
+        {/* Ticket Counter Header (售票台 / きっぷうりば) */}
+        <div className='mb-6 border-b border-border/60 pb-5'>
+          <div className='flex items-start justify-between gap-3'>
+            <div>
+              <div className='flex items-center gap-2 mb-1'>
+                <span className='inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 border border-emerald-500/25'>
+                  <span className='h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse' />
+                  窗口开放中 · 発券所
+                </span>
+                <span className='text-xs text-muted-foreground tracking-widest uppercase'>
+                  TICKET BOOTH
+                </span>
+              </div>
+              <h2 className='text-2xl font-bold tracking-tight text-foreground font-serif'>
+                {t('Ticket Counter')}
+              </h2>
+              <p className='text-[11px] text-muted-foreground tracking-widest font-mono mt-0.5'>
+                TICKET COUNTER · 乘车券办理
+              </p>
+            </div>
+
+            {/* Ticket Stamp silhouette */}
+            <div className='hidden sm:flex flex-col items-center justify-center border-2 border-dashed border-primary/40 rounded-lg px-2.5 py-1 text-center bg-primary/5 text-primary' aria-hidden='true'>
+              <span className='text-[9px] font-mono tracking-widest uppercase'>VALIDATED</span>
+              <span className='text-[10px] font-serif font-bold'>刻の終着駅</span>
+              <span className='text-[8px] font-mono opacity-80'>№ 018-TKT</span>
+            </div>
+          </div>
+
+          <p className='mt-2.5 text-xs text-muted-foreground/90 font-serif italic'>
+            「请在此处登记，领取开往终着站的单程车票」
+          </p>
+
+          <p className='mt-3 text-xs text-muted-foreground'>
+            {t('Already have a ticket?')}{' '}
             <Link
               to='/sign-in'
-              className='hover:text-primary font-medium underline underline-offset-4'
+              className='text-primary hover:underline font-medium'
             >
-              {t('Sign in')}
+              {t('Go to Bench to Board')} ({t('Board Train')})
             </Link>
             .
           </p>
@@ -53,7 +82,7 @@ export function SignUp() {
         <TermsFooter
           variant='sign-up'
           status={status}
-          className='text-center'
+          className='text-center pt-4'
         />
       </div>
     </AuthLayout>

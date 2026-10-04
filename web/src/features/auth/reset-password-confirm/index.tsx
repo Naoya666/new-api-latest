@@ -112,15 +112,43 @@ export function ResetPasswordConfirm({
 
   return (
     <AuthLayout>
-      <div className='w-full space-y-8'>
-        <div className='space-y-2'>
-          <h2 className='text-center text-2xl font-semibold tracking-tight sm:text-left'>
-            {t('Reset password')}
-          </h2>
-          <p className='text-muted-foreground text-left text-sm sm:text-base'>
+      <div className='station-auth-card letter-envelope-card w-full p-6 sm:p-8 backdrop-blur-xl'>
+        {/* Envelope Header & Postage Stamp */}
+        <div className='mb-6 border-b border-border/60 pb-5'>
+          <div className='flex items-start justify-between gap-3'>
+            <div>
+              <div className='flex items-center gap-2 mb-1'>
+                <span className='inline-flex items-center gap-1 rounded-md bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary border border-primary/25'>
+                  PAR AVION · 航空書簡
+                </span>
+                <span className='text-xs text-muted-foreground tracking-widest uppercase'>
+                  CONFIRM
+                </span>
+              </div>
+              <h2 className='text-2xl font-bold tracking-tight text-foreground font-serif'>
+                {t('A Letter to the Future')}
+              </h2>
+              <p className='text-xs text-muted-foreground font-serif mt-1 flex items-center gap-1'>
+                <span>寄信人：</span>
+                <span className='font-medium text-primary'>{t('Postman of the Dream Dormitory')}</span>
+              </p>
+            </div>
+
+            {/* Vintage Sakura Postage Stamp */}
+            <div className='hidden sm:flex flex-col items-center justify-center border-2 border-dashed border-primary/45 rounded-md px-2 py-1 text-center bg-primary/10 text-primary shadow-xs' aria-hidden='true'>
+              <div className='flex items-center gap-0.5 text-[8px] font-serif tracking-wider'>
+                <span>🌸</span>
+                <span>夢之寝所</span>
+              </div>
+              <span className='text-[10px] font-bold font-mono my-0.5'>80¥</span>
+              <span className='text-[7px] font-mono opacity-75'>POSTMARK</span>
+            </div>
+          </div>
+
+          <p className='mt-3 text-xs text-muted-foreground/90 font-serif leading-relaxed'>
             {newPassword
-              ? t('auth.resetPasswordConfirm.success')
-              : t('auth.resetPasswordConfirm.description')}
+              ? '信笺中的重置凭证已成功开启，请妥善保管你的新密码。'
+              : '正在解封来自梦之寝所的信笺凭证，请核对信息并确认重置密码。'}
           </p>
         </div>
 
@@ -174,7 +202,7 @@ export function ResetPasswordConfirm({
           )}
 
           <Button
-            className='w-full'
+            className='w-full justify-center gap-2 font-medium'
             onClick={
               newPassword
                 ? () => navigate({ to: '/sign-in', replace: true })
@@ -184,7 +212,7 @@ export function ResetPasswordConfirm({
               newPassword ? false : loading || isActive || !isValidResetLink
             }
           >
-            {newPassword && t('auth.resetPasswordConfirm.backToLogin')}
+            {newPassword && `${t('Go to Bench to Board')} (${t('Board Train')})`}
             {!newPassword &&
               isActive &&
               t('auth.resetPasswordConfirm.retry', {
@@ -198,10 +226,10 @@ export function ResetPasswordConfirm({
           {!newPassword && (
             <Button
               variant='link'
-              className='w-full'
+              className='w-full text-xs text-muted-foreground'
               onClick={() => navigate({ to: '/sign-in', replace: true })}
             >
-              {t('Back to login')}
+              ← {t('Go to Bench to Board')}
             </Button>
           )}
         </div>
