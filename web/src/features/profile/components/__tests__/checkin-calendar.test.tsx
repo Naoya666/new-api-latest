@@ -170,9 +170,6 @@ describe('CheckinCalendarCard', () => {
     expect(
       screen.getByText(/Balance before check-in must be below/)
     ).toHaveTextContent('at or above this value')
-    expect(screen.getByText(/One check-in per day/)).toHaveTextContent(
-      'Asia/Shanghai'
-    )
   })
 
   it.each([0, 500000])(

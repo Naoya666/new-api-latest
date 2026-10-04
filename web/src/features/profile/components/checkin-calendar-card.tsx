@@ -248,9 +248,13 @@ export function CheckinCalendarCard({
       try {
         const res = await performCheckin(token);
         if (res.success && res.data) {
+          const awardedNumber = formatQuotaWithCurrency(
+            res.data.quota_awarded,
+            { showSymbol: false },
+          );
           toast.success(
-            t("Received Kuro's Special Chocolate ({{amount}}) 🍫", {
-              amount: formatQuotaWithCurrency(res.data.quota_awarded),
+            t("Received Kuro's Special Chocolate {{amount}}🍫", {
+              amount: awardedNumber,
             }),
           );
           await queryClient.invalidateQueries({ queryKey: ["checkin-status"] });
@@ -437,19 +441,11 @@ export function CheckinCalendarCard({
               </IconBadge>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <h3 className="text-base font-semibold tracking-tight sm:text-lg">
-                    {t("Daily Check-in")}
-                  </h3>
-                  <span className="inline-flex items-center gap-1 rounded-sm border border-pink-200/80 bg-gradient-to-r from-pink-50 to-rose-50 px-2 py-0.5 font-serif text-[11px] font-medium text-pink-800 dark:border-pink-800/60 dark:from-pink-950/40 dark:to-rose-950/40 dark:text-pink-200">
+                  <span className="sr-only">{t("Daily Check-in")}</span>
+                  <h3 className="flex items-center gap-1.5 font-serif text-base font-semibold tracking-tight text-foreground sm:text-lg">
                     <span>🌸</span>
-                    {t("Morning Greetings from the Sleeping Chamber of Dreams")}
-                  </span>
-                  {checkedToday && (
-                    <div className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 sm:gap-1.5 sm:px-2.5 sm:text-xs dark:text-emerald-400">
-                      <Sparkles className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                      {t("Checked in")}
-                    </div>
-                  )}
+                    <span>{t("Morning Greetings from the Sleeping Chamber of Dreams")}</span>
+                  </h3>
                   <span className="text-muted-foreground inline-flex items-center">
                     {collapsed ? (
                       <ChevronDown className="h-4 w-4" />
@@ -460,31 +456,38 @@ export function CheckinCalendarCard({
                 </div>
                 <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-1.5 text-xs sm:text-sm">
                   {checkedToday && todayAward !== undefined ? (
-                    <>
-                      <span>{`${t("Today")} +${formatQuotaWithCurrency(todayAward)}`}</span>
-                      <span className="inline-flex items-center gap-1 rounded-xs bg-amber-100/90 px-1.5 py-0.2 font-sans text-[11px] font-medium text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
-                        🍫 {t("Kuro's Special Chocolate")}
-                      </span>
-                    </>
+                    <span>{`${t("Today")} +${formatQuotaWithCurrency(todayAward)}`}</span>
                   ) : (
                     rewardRule
                   )}
                 </p>
               </div>
             </button>
-            <Button
-              onClick={() => doCheckin()}
-              disabled={checkinLoading || checkedToday || !canCheckin}
-              title={
-                rulesAvailable && !canCheckin
-                  ? t("Your quota must be below the check-in threshold")
-                  : undefined
-              }
-              size="sm"
-              className="w-full shrink-0 sm:w-auto"
-            >
-              {checkinButtonLabel}
-            </Button>
+            {checkedToday ? (
+              <Button
+                disabled
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 rounded-full border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-medium text-emerald-600 opacity-100 hover:bg-emerald-500/10 dark:text-emerald-400 sm:w-auto"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {t("Checked in")}
+              </Button>
+            ) : (
+              <Button
+                onClick={() => doCheckin()}
+                disabled={checkinLoading || !canCheckin}
+                title={
+                  rulesAvailable && !canCheckin
+                    ? t("Your quota must be below the check-in threshold")
+                    : undefined
+                }
+                size="sm"
+                className="w-full shrink-0 sm:w-auto"
+              >
+                {checkinButtonLabel}
+              </Button>
+            )}
           </div>
           <div className="text-muted-foreground mt-3 space-y-1 text-xs wrap-break-word sm:text-sm">
             {checkedToday && <p>{rewardRule}</p>}
@@ -494,12 +497,6 @@ export function CheckinCalendarCard({
                   {t(
                     "Balance before check-in must be below {{threshold}}; at or above this value, check-in is unavailable",
                     { threshold: formattedRules[2] },
-                  )}
-                </p>
-                <p>
-                  {t(
-                    "Rewards are added directly to your usage credits. One check-in per day in {{timezone}}",
-                    { timezone: checkinData?.timezone },
                   )}
                 </p>
               </>
@@ -622,24 +619,39 @@ export function CheckinCalendarCard({
                     const dayButton = (
                       <Button
                         key={dateStr}
-                        variant={isToday ? "default" : "ghost"}
+                        variant="ghost"
                         disabled={!dayObj.isCurrentMonth}
                         className={cn(
                           "group relative flex h-9 w-full flex-col items-center justify-center overflow-hidden rounded-lg px-0 text-xs font-medium transition-all sm:h-10 sm:text-sm",
                           !dayObj.isCurrentMonth &&
                             "text-muted-foreground/40 cursor-default",
-                          !isToday &&
-                            isCheckedIn &&
-                            "border border-rose-300/70 bg-gradient-to-br from-rose-50/80 via-pink-50/50 to-amber-50/40 font-semibold text-rose-950 shadow-2xs hover:bg-rose-100/60 dark:border-rose-500/30 dark:from-rose-950/40 dark:via-pink-950/20 dark:to-[#22131f] dark:text-rose-100 dark:hover:bg-rose-950/60",
+                          // 今日签到：实心卡戳 (Solid Stamp)
                           isToday &&
                             isCheckedIn &&
-                            "shadow-xs ring-2 ring-rose-400/50 dark:ring-rose-400/40",
+                            "bg-gradient-to-br from-rose-500 to-pink-600 text-white font-bold shadow-sm ring-2 ring-rose-400/50 hover:from-rose-500 hover:to-pink-600 hover:text-white dark:from-rose-600 dark:to-pink-700",
+                          // 往日签到：边框卡戳 (Border Stamp)
+                          !isToday &&
+                            isCheckedIn &&
+                            "border-2 border-dashed border-rose-400/80 bg-rose-50/40 font-semibold text-rose-900 shadow-2xs hover:bg-rose-100/60 dark:border-rose-400/60 dark:bg-rose-950/25 dark:text-rose-100",
+                          // 今日未签到：轻柔强调
+                          isToday &&
+                            !isCheckedIn &&
+                            "border-2 border-dashed border-rose-300/80 bg-pink-50/40 font-semibold text-foreground dark:border-rose-500/40 dark:bg-pink-950/20",
+                          // 往日未签到：普通日期
+                          !isToday &&
+                            !isCheckedIn &&
+                            "text-foreground hover:bg-accent",
                         )}
                       >
-                        {/* Ticket punch notch on top edge */}
+                        {/* Ticket punch notch on top edge for stamped tickets */}
                         {isCheckedIn && dayObj.isCurrentMonth && (
                           <span
-                            className="absolute -top-1 left-1/2 size-2 -translate-x-1/2 rounded-full border border-dashed border-rose-300/60 bg-card dark:border-rose-400/30"
+                            className={cn(
+                              "absolute -top-1 left-1/2 size-2 -translate-x-1/2 rounded-full border border-dashed",
+                              isToday
+                                ? "border-white/60 bg-white/20"
+                                : "border-rose-300/70 bg-card dark:border-rose-400/40"
+                            )}
                             aria-hidden="true"
                           />
                         )}
@@ -648,25 +660,38 @@ export function CheckinCalendarCard({
                         <span
                           className={cn(
                             "relative z-10 tabular-nums",
-                            isCheckedIn && !isToday && "font-bold",
+                            isToday && isCheckedIn && "text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.3)] font-bold",
+                            !isToday && isCheckedIn && "font-bold text-rose-950 dark:text-rose-100",
                           )}
                         >
                           {dayNum}
                         </span>
 
-                        {/* Sakura station stamp (🌸 印章) */}
-                        {isCheckedIn && dayObj.isCurrentMonth && (
+                        {/* 今日签到：实心卡戳印章 */}
+                        {isToday && isCheckedIn && dayObj.isCurrentMonth && (
                           <span
-                            className={cn(
-                              "pointer-events-none absolute inset-0 flex items-center justify-center select-none",
-                              isToday ? "opacity-85" : "opacity-80",
-                            )}
+                            className="pointer-events-none absolute inset-0 flex items-center justify-center select-none"
                             style={{
                               transform: `rotate(${stampRotation}deg)`,
                             }}
                             aria-hidden="true"
                           >
-                            <span className="inline-flex items-center justify-center text-[15px] drop-shadow-[0_1px_1px_rgba(244,63,94,0.3)] transition-transform group-hover:scale-110 sm:text-[18px]">
+                            <span className="flex size-7 items-center justify-center rounded-full bg-white/25 text-[15px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-transform group-hover:scale-110 sm:size-8 sm:text-[17px]">
+                              🌸
+                            </span>
+                          </span>
+                        )}
+
+                        {/* 往日签到：边框卡戳印章 */}
+                        {!isToday && isCheckedIn && dayObj.isCurrentMonth && (
+                          <span
+                            className="pointer-events-none absolute inset-0 flex items-center justify-center select-none opacity-80"
+                            style={{
+                              transform: `rotate(${stampRotation}deg)`,
+                            }}
+                            aria-hidden="true"
+                          >
+                            <span className="flex size-7 items-center justify-center rounded-full border border-dashed border-rose-400/80 text-[13px] transition-transform group-hover:scale-110 sm:size-8 sm:text-[15px]">
                               🌸
                             </span>
                           </span>
