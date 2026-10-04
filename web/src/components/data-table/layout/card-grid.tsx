@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { Row, Table } from '@tanstack/react-table'
-import { Database } from 'lucide-react'
+import { Database, Sparkles } from 'lucide-react'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -47,6 +47,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useThemeCustomization } from '@/context/theme-customization-provider'
 import { cn } from '@/lib/utils'
 
 import { tableHasCompactMeta } from './card-cell-utils'
@@ -135,10 +136,28 @@ function CardGridSkeleton(props: {
  */
 export function DataTableCardGrid<TData>(props: DataTableCardGridProps<TData>) {
   const { t } = useTranslation()
+  const { customization } = useThemeCustomization()
+  const isSakura = customization.preset === 'night-sakura'
 
-  const resolvedEmptyTitle = props.emptyTitle ?? t('No Data')
+  let defaultEmptyTitle = t('No Data')
+  let defaultEmptyDescription = t('No data available')
+  if (isSakura) {
+    defaultEmptyTitle = t('Reached the End of Time')
+    defaultEmptyDescription = t(
+      'It seems we have reached the end of time... Why not change direction, or rest for a while at Yume no Nedoko?'
+    )
+  }
+
+  const resolvedEmptyTitle = props.emptyTitle ?? defaultEmptyTitle
   const resolvedEmptyDescription =
-    props.emptyDescription ?? t('No data available')
+    props.emptyDescription ?? defaultEmptyDescription
+  const emptyIcon =
+    props.emptyIcon ??
+    (isSakura ? (
+      <Sparkles className='size-6 text-pink-400' />
+    ) : (
+      <Database className='size-6' />
+    ))
 
   const visibleColumns = props.table.getVisibleLeafColumns()
   const compact = React.useMemo(
@@ -163,9 +182,7 @@ export function DataTableCardGrid<TData>(props: DataTableCardGridProps<TData>) {
       <div className='rounded-lg border p-6'>
         <Empty className='border-none p-0'>
           <EmptyHeader>
-            <EmptyMedia variant='icon'>
-              {props.emptyIcon ?? <Database className='size-6' />}
-            </EmptyMedia>
+            <EmptyMedia variant='icon'>{emptyIcon}</EmptyMedia>
             <EmptyTitle>{resolvedEmptyTitle}</EmptyTitle>
             <EmptyDescription>{resolvedEmptyDescription}</EmptyDescription>
           </EmptyHeader>

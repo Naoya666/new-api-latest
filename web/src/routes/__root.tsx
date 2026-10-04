@@ -29,6 +29,7 @@ import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 import { useEffect } from 'react'
 
 import { NavigationProgress } from '@/components/navigation-progress'
+import { ChocolateEasterEgg } from '@/components/chocolate-easter-egg'
 import { Toaster } from '@/components/ui/sonner'
 import { ThemeCustomizationProvider } from '@/context/theme-customization-provider'
 import { ThemeProvider } from '@/context/theme-provider'
@@ -102,6 +103,7 @@ function RootComponent() {
       <ThemeCustomizationProvider>
         <NavigationProgress />
         <Outlet />
+        <ChocolateEasterEgg />
         <Toaster closeButton duration={5000} position='top-center' richColors />
         {import.meta.env.MODE === 'development' && (
           <>

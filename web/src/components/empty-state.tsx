@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Database, type LucideIcon } from 'lucide-react'
+import { Database, Sparkles, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -29,6 +29,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { useThemeCustomization } from '@/context/theme-customization-provider'
 import { cn } from '@/lib/utils'
 
 interface EmptyStateProps {
@@ -42,7 +43,24 @@ interface EmptyStateProps {
 
 export function EmptyState(props: EmptyStateProps) {
   const { t } = useTranslation()
-  const Icon = props.icon ?? Database
+  const { customization } = useThemeCustomization()
+  const isSakura = customization.preset === 'night-sakura'
+  const Icon = props.icon ?? (isSakura ? Sparkles : Database)
+
+  let defaultTitle = t('No Data')
+  let defaultDescription = props.description
+
+  if (isSakura) {
+    defaultTitle = t('Reached the End of Time')
+    if (defaultDescription == null) {
+      defaultDescription = t(
+        'It seems we have reached the end of time... Why not change direction, or rest for a while at Yume no Nedoko?'
+      )
+    }
+  }
+
+  const title = props.title ?? defaultTitle
+  const description = defaultDescription
 
   return (
     <FadeIn>
@@ -57,9 +75,9 @@ export function EmptyState(props: EmptyStateProps) {
           <EmptyMedia variant='icon'>
             <Icon className='size-6' />
           </EmptyMedia>
-          <EmptyTitle>{props.title ?? t('No Data')}</EmptyTitle>
-          {props.description != null && (
-            <EmptyDescription>{props.description}</EmptyDescription>
+          <EmptyTitle>{title}</EmptyTitle>
+          {description != null && (
+            <EmptyDescription>{description}</EmptyDescription>
           )}
         </EmptyHeader>
         {props.action != null && <EmptyContent>{props.action}</EmptyContent>}

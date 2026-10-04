@@ -22,6 +22,8 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { useThemeCustomization } from '@/context/theme-customization-provider'
+
 import {
   Combobox,
   ComboboxChip,
@@ -114,7 +116,16 @@ function splitDraft(value: string): { completed: string[]; draft: string } {
  */
 export function MultiSelect(props: MultiSelectProps) {
   const { t } = useTranslation()
+  const { customization } = useThemeCustomization()
+  const isSakura = customization.preset === 'night-sakura'
   const placeholder = props.placeholder ?? t('Select items...')
+
+  let defaultEmptyText = t('No matching items')
+  if (isSakura) {
+    defaultEmptyText = t(
+      'It seems we have reached the end of time... Why not change direction, or rest for a while at Yume no Nedoko?'
+    )
+  }
 
   // Anchor the popup to the chips container so its width tracks the entire
   // input row, not just the leftover space at the end of wrapped chips.
@@ -405,7 +416,7 @@ export function MultiSelect(props: MultiSelectProps) {
           </ComboboxCollection>
         </ComboboxList>
         <ComboboxEmpty>
-          {props.emptyText ?? t('No matching items')}
+          {props.emptyText ?? defaultEmptyText}
         </ComboboxEmpty>
       </ComboboxContent>
     </Combobox>

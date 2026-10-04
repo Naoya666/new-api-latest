@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Database } from 'lucide-react'
+import { Database, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -27,6 +27,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { TableRow, TableCell } from '@/components/ui/table'
+import { useThemeCustomization } from '@/context/theme-customization-provider'
 
 interface TableEmptyProps {
   /**
@@ -66,17 +67,33 @@ export function TableEmpty({
   children,
 }: TableEmptyProps) {
   const { t } = useTranslation()
-  const resolvedTitle = title ?? t('No Data')
-  const resolvedDescription =
-    description ?? t('No records found. Try adjusting your filters.')
+  const { customization } = useThemeCustomization()
+  const isSakura = customization.preset === 'night-sakura'
+
+  let defaultTitle = t('No Data')
+  let defaultDescription = t('No records found. Try adjusting your filters.')
+
+  if (isSakura) {
+    defaultTitle = t('Reached the End of Time')
+    defaultDescription = t(
+      'It seems we have reached the end of time... Why not change direction, or rest for a while at Yume no Nedoko?'
+    )
+  }
+
+  const resolvedTitle = title ?? defaultTitle
+  const resolvedDescription = description ?? defaultDescription
+  const defaultIcon = isSakura ? (
+    <Sparkles className='size-6 text-pink-400' />
+  ) : (
+    <Database className='size-6' />
+  )
+
   return (
     <TableRow>
       <TableCell colSpan={colSpan} className='h-[400px] p-0'>
         <Empty>
           <EmptyHeader>
-            <EmptyMedia variant='icon'>
-              {icon || <Database className='size-6' />}
-            </EmptyMedia>
+            <EmptyMedia variant='icon'>{icon || defaultIcon}</EmptyMedia>
             <EmptyTitle>{resolvedTitle}</EmptyTitle>
             <EmptyDescription>{resolvedDescription}</EmptyDescription>
           </EmptyHeader>
