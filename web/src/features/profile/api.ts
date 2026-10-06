@@ -29,6 +29,7 @@ import type {
   UpdateUserSettingsRequest,
   CheckinStatusResponse,
   CheckinResponse,
+  CheckinLeaderboardData,
   AccountSecurityResult,
   EmailBindingFlow,
 } from './types'
@@ -303,5 +304,15 @@ export async function performCheckin(
     ? `/api/user/checkin?turnstile=${encodeURIComponent(turnstileToken)}`
     : '/api/user/checkin'
   const res = await api.post(url)
+  return res.data
+}
+
+/**
+ * Get checkin leaderboard data and personal report
+ */
+export async function getCheckinLeaderboard(): Promise<
+  ApiResponse<CheckinLeaderboardData>
+> {
+  const res = await api.get('/api/user/checkin/leaderboard')
   return res.data
 }

@@ -240,3 +240,56 @@ export interface CheckinResponse {
   /** Quota awarded for this check-in */
   quota_awarded: number
 }
+
+/**
+ * Check-in leaderboard entry
+ */
+export interface CheckinLeaderboardItem {
+  rank: number
+  user_id: number
+  username: string
+  display_name: string
+  quota_awarded: number
+  created_at: number
+  checkin_time: string
+}
+
+/**
+ * Stamp master leaderboard entry
+ */
+export interface StampMasterItem {
+  rank: number
+  user_id: number
+  username: string
+  display_name: string
+  streak: number
+  last_checkin_date: string
+}
+
+/**
+ * User today check-in personal report
+ */
+export interface UserTodayReport {
+  checked_in_today: boolean
+  today_quota: number
+  today_rank: number
+  today_total_users: number
+  beat_percentage: number
+  fortune_tier: 'great' | 'medium' | 'small' | string
+  fortune_title: string
+  fortune_text: string
+  consecutive_streak: number
+  checkin_time: string
+  created_at: number
+}
+
+/**
+ * Check-in leaderboard aggregated data
+ */
+export interface CheckinLeaderboardData {
+  user_report: UserTodayReport
+  top_lucky: CheckinLeaderboardItem[]
+  early_bird: CheckinLeaderboardItem[]
+  stamp_masters: StampMasterItem[]
+  today_date: string
+}

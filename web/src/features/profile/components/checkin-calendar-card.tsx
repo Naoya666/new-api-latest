@@ -257,7 +257,10 @@ export function CheckinCalendarCard({
               amount: awardedNumber,
             }),
           );
-          await queryClient.invalidateQueries({ queryKey: ["checkin-status"] });
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ["checkin-status"] }),
+            queryClient.invalidateQueries({ queryKey: ["checkin-leaderboard"] }),
+          ]);
           setTurnstileModalVisible(false);
         } else {
           if (!token && shouldTriggerTurnstile(res.message)) {

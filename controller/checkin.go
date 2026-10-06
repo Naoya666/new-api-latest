@@ -88,6 +88,28 @@ func DoCheckin(c *gin.Context) {
 	})
 }
 
+// GetCheckinLeaderboard 获取签到排行榜及用户今日战报
+func GetCheckinLeaderboard(c *gin.Context) {
+	setting := operation_setting.GetCheckinSetting()
+	if !setting.Enabled {
+		writeCheckinError(c, model.ErrCheckinDisabled)
+		return
+	}
+	userId := c.GetInt("id")
+	data, err := model.GetCheckinLeaderboard(userId)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": err.Error(),
+		})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"data":    data,
+	})
+}
+
 func checkinIneligibleReason(quota, threshold int, checkedToday bool) string {
 	if checkedToday {
 		return "CHECKIN_ALREADY_DONE"

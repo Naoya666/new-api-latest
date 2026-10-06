@@ -157,3 +157,92 @@ func TestMigrateGongyiUpgradeDataIsIdempotentAndPreservesNewOptions(t *testing.T
 	require.Len(t, records, 1)
 	assert.Equal(t, 500000, records[0].QuotaAwarded)
 }
+
+func TestCalculateCheckinFortune(t *testing.T) {
+	// Standard 80~90
+	tier, title, text := CalculateCheckinFortune(89, 80, 90)
+	assert.Equal(t, "great", tier)
+	assert.Equal(t, "大吉", title)
+	assert.Equal(t, "仿佛碰到了黑猫的尾巴，空气中弥漫着热巧克力的甜香。", text)
+
+	tier, title, text = CalculateCheckinFortune(85, 80, 90)
+	assert.Equal(t, "medium", tier)
+	assert.Equal(t, "中吉", title)
+	assert.Equal(t, "夜行电车平稳前行，车窗外能隐约望见萌放的樱花。", text)
+
+	tier, title, text = CalculateCheckinFortune(81, 80, 90)
+	assert.Equal(t, "small", tier)
+	assert.Equal(t, "小吉", title)
+	assert.Equal(t, "呜~好像被坏孩子诅咒了呢，继续加油吧！", text)
+}
+
+func TestGetCheckinLeaderboard(t *testing.T) {
+	truncateTables(t)
+	settings := operation_setting.GetCheckinSetting()
+	*settings = operation_setting.CheckinSetting{
+		Enabled:        true,
+		MinQuota:       80,
+		MaxQuota:       90,
+		QuotaThreshold: 1000000,
+		Timezone:       "Asia/Shanghai",
+	}
+
+	loc, err := time.LoadLocation("Asia/Shanghai")
+	require.NoError(t, err)
+	now := time.Now().In(loc)
+	today := now.Format("2006-01-02")
+	yesterday := now.AddDate(0, 0, -1).Format("2006-01-02")
+	twoDaysAgo := now.AddDate(0, 0, -2).Format("2006-01-02")
+
+	// Create users
+	u1 := User{Username: "lucky_alice", DisplayName: "爱丽丝", Password: "password", AffCode: "aff_alice"}
+	u2 := User{Username: "early_bob", DisplayName: "鲍勃", Password: "password", AffCode: "aff_bob"}
+	u3 := User{Username: "streak_charlie", DisplayName: "查理", Password: "password", AffCode: "aff_charlie"}
+	require.NoError(t, DB.Create(&u1).Error)
+	require.NoError(t, DB.Create(&u2).Error)
+	require.NoError(t, DB.Create(&u3).Error)
+
+	// Checkins:
+	// u1: today, quota 89, created_at now.Unix() - 100
+	// u2: today, quota 82, created_at now.Unix() - 500 (earliest)
+	// u3: twoDaysAgo, yesterday, today (3-day streak), quota 85, created_at now.Unix() - 200
+	require.NoError(t, DB.Create(&Checkin{UserId: u1.Id, CheckinDate: today, QuotaAwarded: 89, CreatedAt: now.Unix() - 100}).Error)
+	require.NoError(t, DB.Create(&Checkin{UserId: u2.Id, CheckinDate: today, QuotaAwarded: 82, CreatedAt: now.Unix() - 500}).Error)
+	require.NoError(t, DB.Create(&Checkin{UserId: u3.Id, CheckinDate: twoDaysAgo, QuotaAwarded: 85, CreatedAt: now.Unix() - 172800}).Error)
+	require.NoError(t, DB.Create(&Checkin{UserId: u3.Id, CheckinDate: yesterday, QuotaAwarded: 85, CreatedAt: now.Unix() - 86400}).Error)
+	require.NoError(t, DB.Create(&Checkin{UserId: u3.Id, CheckinDate: today, QuotaAwarded: 85, CreatedAt: now.Unix() - 200}).Error)
+
+	data, err := GetCheckinLeaderboard(u1.Id)
+	require.NoError(t, err)
+	require.NotNil(t, data)
+
+	// UserReport for u1
+	assert.True(t, data.UserReport.CheckedInToday)
+	assert.Equal(t, 89, data.UserReport.TodayQuota)
+	assert.Equal(t, 1, data.UserReport.TodayRank)
+	assert.Equal(t, 3, data.UserReport.TodayTotalUsers)
+	assert.Equal(t, 100, data.UserReport.BeatPercentage) // 1st out of 3 -> beats 2/2 = 100%
+	assert.Equal(t, "great", data.UserReport.FortuneTier)
+	assert.Equal(t, "大吉", data.UserReport.FortuneTitle)
+
+	// Top Lucky: 1st is u1 (89), 2nd is u3 (85), 3rd is u2 (82)
+	require.Len(t, data.TopLucky, 3)
+	assert.Equal(t, u1.Id, data.TopLucky[0].UserId)
+	assert.Equal(t, "爱丽丝", data.TopLucky[0].DisplayName)
+	assert.Equal(t, 89, data.TopLucky[0].QuotaAwarded)
+	assert.Equal(t, u3.Id, data.TopLucky[1].UserId)
+	assert.Equal(t, u2.Id, data.TopLucky[2].UserId)
+
+	// Early Bird: 1st is u2 (-500), 2nd is u3 (-200), 3rd is u1 (-100)
+	require.Len(t, data.EarlyBird, 3)
+	assert.Equal(t, u2.Id, data.EarlyBird[0].UserId)
+	assert.Equal(t, "鲍勃", data.EarlyBird[0].DisplayName)
+	assert.Equal(t, u3.Id, data.EarlyBird[1].UserId)
+	assert.Equal(t, u1.Id, data.EarlyBird[2].UserId)
+
+	// Stamp Masters: u3 has 3-day streak
+	require.NotEmpty(t, data.StampMasters)
+	assert.Equal(t, u3.Id, data.StampMasters[0].UserId)
+	assert.Equal(t, 3, data.StampMasters[0].Streak)
+}
+
