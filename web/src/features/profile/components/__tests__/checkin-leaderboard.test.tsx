@@ -22,6 +22,7 @@ import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { formatQuotaWithCurrency } from '@/lib/currency'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { getCheckinLeaderboard } from '../../api'
@@ -36,6 +37,7 @@ let mockLeaderboardData: CheckinLeaderboardData
 let client: QueryClient
 
 beforeEach(async () => {
+  document.documentElement.setAttribute('data-theme-preset', 'night-sakura')
   await i18next.init({
     ...i18next.options,
     interpolation: { escapeValue: false },
@@ -59,7 +61,7 @@ beforeEach(async () => {
     today_date: '2026-10-06',
     user_report: {
       checked_in_today: true,
-      today_quota: 89,
+      today_quota: 44500000,
       today_rank: 3,
       today_total_users: 25,
       beat_percentage: 92,
@@ -76,7 +78,7 @@ beforeEach(async () => {
         user_id: 10,
         username: 'kuro_fan',
         display_name: '克罗厨',
-        quota_awarded: 90,
+        quota_awarded: 45000000,
         created_at: 1791309000,
         checkin_time: '00:05:12',
       },
@@ -85,7 +87,7 @@ beforeEach(async () => {
         user_id: 11,
         username: 'sakura_rider',
         display_name: '樱花旅人',
-        quota_awarded: 89,
+        quota_awarded: 44500000,
         created_at: 1791309500,
         checkin_time: '01:20:00',
       },
@@ -94,7 +96,7 @@ beforeEach(async () => {
         user_id: 1,
         username: 'alice',
         display_name: '爱丽丝',
-        quota_awarded: 89,
+        quota_awarded: 44500000,
         created_at: 1791310000,
         checkin_time: '08:15:30',
       },
@@ -105,7 +107,7 @@ beforeEach(async () => {
         user_id: 20,
         username: 'early_cat',
         display_name: '晨行猫猫',
-        quota_awarded: 84,
+        quota_awarded: 42000000,
         created_at: 1791300060,
         checkin_time: '00:01:00',
       },
@@ -130,6 +132,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  document.documentElement.removeAttribute('data-theme-preset')
   cleanup()
   vi.clearAllMocks()
 })
@@ -160,7 +163,7 @@ describe('CheckinLeaderboardCard', () => {
     ).toBeInTheDocument()
 
     // Quota, rank, percentage
-    expect(screen.getAllByText(/89 🍫/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText(formatQuotaWithCurrency(44500000))).toBeInTheDocument()
     expect(screen.getByText(/92%/)).toBeInTheDocument()
 
     // Streak
@@ -190,6 +193,11 @@ describe('CheckinLeaderboardCard', () => {
 
     // Current user alice has "You" (你) badge
     expect(screen.getByText(/You|你/)).toBeInTheDocument()
+
+    // Formatted quota amount
+    expect(
+      screen.getByText(`+${formatQuotaWithCurrency(45000000)}`)
+    ).toBeInTheDocument()
   })
 
   it('switches between tabs and displays Early Bird and Stamp Masters', async () => {
@@ -204,6 +212,9 @@ describe('CheckinLeaderboardCard', () => {
 
     expect(await screen.findByText('晨行猫猫')).toBeInTheDocument()
     expect(screen.getByText('00:01:00')).toBeInTheDocument()
+    expect(
+      screen.getByText(`+${formatQuotaWithCurrency(42000000)}`)
+    ).toBeInTheDocument()
 
     // Click Stamp Masters tab
     const stampMastersTab = screen.getByRole('tab', {

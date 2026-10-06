@@ -29,6 +29,7 @@ import { IconBadge } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
+import { formatQuotaWithCurrency } from '@/lib/currency'
 import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
@@ -262,7 +263,7 @@ export function CheckinLeaderboardCard() {
                 <div className='text-foreground text-sm leading-relaxed sm:text-base'>
                   <span>{t('Obtained today')} </span>
                   <span className='font-mono font-bold text-amber-700 dark:text-amber-400'>
-                    {report.today_quota} 🍫 {t('Chocolate')}
+                    {formatQuotaWithCurrency(report.today_quota)}
                   </span>
                   <span>
                     {t(
@@ -464,7 +465,7 @@ export function CheckinLeaderboardCard() {
 
                         <div className='flex shrink-0 flex-col items-end'>
                           <span className='font-mono text-xs font-bold text-amber-700 sm:text-sm dark:text-amber-400'>
-                            +{item.quota_awarded} 🍫
+                            +{formatQuotaWithCurrency(item.quota_awarded)}
                           </span>
                           <span className='text-muted-foreground font-mono text-[10px]'>
                             {item.checkin_time}
@@ -558,7 +559,7 @@ export function CheckinLeaderboardCard() {
                             {item.checkin_time}
                           </span>
                           <span className='text-muted-foreground font-mono text-[10px]'>
-                            +{item.quota_awarded} 🍫
+                            +{formatQuotaWithCurrency(item.quota_awarded)}
                           </span>
                         </div>
                       </div>

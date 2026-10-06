@@ -216,20 +216,8 @@ type CheckinLeaderboardData struct {
 	TodayDate    string                   `json:"today_date"`
 }
 
-// CalculateCheckinFortune 根据当天摇到的额度匹配黑猫克罗的每日签文
+// CalculateCheckinFortune 根据当天摇到的额度动态匹配黑猫克罗的每日签文
 func CalculateCheckinFortune(quotaAwarded, minQuota, maxQuota int) (tier, title, text string) {
-	// 当处于默认或标准 80~90 范围时直接按指定区间匹配
-	if minQuota == 80 && maxQuota == 90 {
-		switch {
-		case quotaAwarded >= 88:
-			return "great", "大吉", "仿佛碰到了黑猫的尾巴，空气中弥漫着热巧克力的甜香。"
-		case quotaAwarded >= 84:
-			return "medium", "中吉", "夜行电车平稳前行，车窗外能隐约望见萌放的樱花。"
-		default:
-			return "small", "小吉", "呜~好像被坏孩子诅咒了呢，继续加油吧！"
-		}
-	}
-
 	span := maxQuota - minQuota
 	if span <= 0 {
 		return "great", "大吉", "仿佛碰到了黑猫的尾巴，空气中弥漫着热巧克力的甜香。"
