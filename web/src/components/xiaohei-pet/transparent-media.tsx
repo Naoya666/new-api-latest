@@ -23,6 +23,7 @@ import { clearPetBackground } from './background'
 type TransparentMediaProps = {
   src: string
   poster: string
+  fallbackPoster?: string
   loop?: boolean
   onEnded?: () => void
   onError?: () => void
@@ -39,9 +40,27 @@ export function TransparentMedia(props: TransparentMediaProps) {
     if (!canvas || !context) return
     let cancelled = false
     let timer = 0
-    const draw = (source: CanvasImageSource) => {
+    const draw = (source: HTMLImageElement | HTMLVideoElement) => {
       context.clearRect(0, 0, canvas.width, canvas.height)
-      context.drawImage(source, 0, 0, canvas.width, canvas.height)
+      const width =
+        source instanceof HTMLVideoElement
+          ? source.videoWidth
+          : source.naturalWidth
+      const height =
+        source instanceof HTMLVideoElement
+          ? source.videoHeight
+          : source.naturalHeight
+      if (!width || !height) return
+      const scale = Math.min(canvas.width / width, canvas.height / height)
+      const targetWidth = width * scale
+      const targetHeight = height * scale
+      context.drawImage(
+        source,
+        (canvas.width - targetWidth) / 2,
+        (canvas.height - targetHeight) / 2,
+        targetWidth,
+        targetHeight
+      )
       const frame = context.getImageData(0, 0, canvas.width, canvas.height)
       clearPetBackground(frame)
       context.putImageData(frame, 0, 0)
@@ -55,6 +74,19 @@ export function TransparentMedia(props: TransparentMediaProps) {
           (props.static || !videoRef.current || videoRef.current.readyState < 2)
         ) {
           draw(poster)
+        }
+      },
+      { once: true }
+    )
+    poster.addEventListener(
+      'error',
+      () => {
+        if (
+          !cancelled &&
+          props.fallbackPoster &&
+          poster.getAttribute('src') !== props.fallbackPoster
+        ) {
+          poster.src = props.fallbackPoster
         }
       },
       { once: true }
@@ -79,7 +111,7 @@ export function TransparentMedia(props: TransparentMediaProps) {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [props.src, props.poster, props.static])
+  }, [props.src, props.poster, props.static, props.fallbackPoster])
 
   return (
     <>

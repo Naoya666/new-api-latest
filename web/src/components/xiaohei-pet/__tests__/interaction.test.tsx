@@ -24,6 +24,7 @@ import { usePetStore } from '@/stores/pet-store'
 
 import { XiaoHeiPet } from '..'
 import { clearPetBackground } from '../background'
+import { TransparentMedia } from '../transparent-media'
 
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
@@ -116,11 +117,14 @@ describe('Xiaohei interaction', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(
       JSON.parse(localStorage.getItem('xiaohei-pet:v1') ?? '{}').position
-    ).toEqual({ x: 220, y: 220 })
+    ).toEqual({ x: 174.88, y: 232.6 })
     view.unmount()
     render(<XiaoHeiPet />)
     const restored = screen.getByRole('button', { name: 'Play with Xiaohei' })
-    expect(restored.parentElement).toHaveStyle({ left: '220px', top: '220px' })
+    expect(restored.parentElement).toHaveStyle({
+      left: '174.88px',
+      top: '232.6px',
+    })
     vi.stubGlobal('innerWidth', 200)
     vi.stubGlobal('innerHeight', 200)
     fireEvent.resize(window)
@@ -152,5 +156,94 @@ describe('Pet background transparency', () => {
     expect(data[12 * 4 + 3]).toBe(255)
     expect(data[6 * 4 + 3]).toBe(255)
     expect(data[3]).toBe(255)
+  })
+})
+
+describe('Pet pickup', () => {
+  it.each(['pointerUp', 'pointerCancel', 'lostPointerCapture'] as const)(
+    'shows a static pickup pose while dragging and restores idle on %s',
+    (finish) => {
+      vi.useFakeTimers()
+      vi.spyOn(window, 'matchMedia').mockReturnValue({
+        ...window.matchMedia('(prefers-reduced-motion: reduce)'),
+        matches: false,
+      })
+      class PetPointerEvent extends MouseEvent {
+        pointerId = 1
+        isPrimary = true
+      }
+      vi.stubGlobal('PointerEvent', PetPointerEvent)
+      render(<XiaoHeiPet />)
+      const pet = screen.getByRole('button', { name: 'Play with Xiaohei' })
+      Object.defineProperty(pet, 'setPointerCapture', { value: vi.fn() })
+      fireEvent.pointerDown(pet, { clientX: 100, clientY: 100, button: 0 })
+      expect(pet).not.toHaveAttribute('data-dragging')
+      expect(pet.querySelector('video')).toHaveAttribute('src', '/pet/idle.mp4')
+      fireEvent.pointerMove(pet, { clientX: 200, clientY: 150 })
+      expect(pet).toHaveAttribute('data-dragging', 'true')
+      act(() => vi.advanceTimersByTime(6000))
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Waa~ Put me down! (っ╥﹏╥)っ'
+      )
+      expect(pet.querySelector('video')).toBeNull()
+      fireEvent[finish](pet)
+      expect(pet).not.toHaveAttribute('data-dragging')
+      expect(pet.querySelector('video')).toHaveAttribute('src', '/pet/idle.mp4')
+      fireEvent.click(pet, { detail: 1 })
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    }
+  )
+
+  it('fits a portrait pickup image without stretching it and falls back when it cannot load', () => {
+    const drawImage = vi.fn()
+    const context = {
+      clearRect: vi.fn(),
+      drawImage,
+      getImageData: () => ({
+        width: 444,
+        height: 444,
+        data: new Uint8ClampedArray(444 * 444 * 4),
+      }),
+      putImageData: vi.fn(),
+    }
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(
+      context as unknown as CanvasRenderingContext2D
+    )
+    class PosterImage extends EventTarget {
+      naturalWidth = 400
+      naturalHeight = 500
+      src = ''
+      getAttribute() {
+        return this.src
+      }
+    }
+    const poster = new PosterImage()
+    vi.stubGlobal(
+      'Image',
+      class {
+        constructor() {
+          return poster
+        }
+      }
+    )
+    render(
+      <TransparentMedia
+        src='/pet/idle.mp4'
+        poster='/pet/drag.png'
+        fallbackPoster='/pet/poster.webp'
+        static
+      />
+    )
+    expect(poster.src).toBe('/pet/drag.png')
+    act(() => poster.dispatchEvent(new Event('load')))
+    expect(drawImage).toHaveBeenCalledWith(
+      poster,
+      expect.closeTo(44.4),
+      0,
+      expect.closeTo(355.2),
+      444
+    )
+    act(() => poster.dispatchEvent(new Event('error')))
+    expect(poster.src).toBe('/pet/poster.webp')
   })
 })
