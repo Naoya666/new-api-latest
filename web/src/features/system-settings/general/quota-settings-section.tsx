@@ -61,6 +61,7 @@ const quotaSchema = z.object({
   }),
   quota_setting: z.object({
     enable_free_model_pre_consume: z.boolean(),
+    enable_empty_response_free: z.boolean(),
   }),
 })
 
@@ -248,6 +249,34 @@ export function QuotaSettingsSection({
                       <FormDescription>
                         {t(
                           'When enabled, zero-cost models also pre-consume quota before final settlement.'
+                        )}
+                      </FormDescription>
+                    </SettingsSwitchContent>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        disabled={updateOption.isPending}
+                      />
+                    </FormControl>
+                  </SettingsSwitchItem>
+                )}
+              />
+            </SettingsFormGridItem>
+
+            <SettingsFormGridItem span='full'>
+              <FormField
+                control={form.control}
+                name='quota_setting.enable_empty_response_free'
+                render={({ field }) => (
+                  <SettingsSwitchItem>
+                    <SettingsSwitchContent>
+                      <FormLabel>
+                        {t('No Charge for Empty Responses')}
+                      </FormLabel>
+                      <FormDescription>
+                        {t(
+                          'When enabled, requests with zero output tokens are free, including input and tool fees. Pre-consumed quota is refunded.'
                         )}
                       </FormDescription>
                     </SettingsSwitchContent>

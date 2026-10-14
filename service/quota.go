@@ -14,6 +14,7 @@ import (
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/types"
 
@@ -215,7 +216,12 @@ func PostWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, mod
 	}
 
 	// record all the consume log even if quota is 0
-	if totalTokens == 0 {
+	emptyResponseFree := operation_setting.GetQuotaSetting().EnableEmptyResponseFree && usage.OutputTokens == 0
+	if emptyResponseFree {
+		quota = 0
+		logContent += "，空回不扣费：输出 token 为 0，已免单"
+	}
+	if totalTokens == 0 && !emptyResponseFree {
 		// in this case, must be some error happened
 		// we cannot just return, because we may have to return the pre-consumed quota
 		quota = 0
@@ -348,7 +354,12 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 	}
 
 	// record all the consume log even if quota is 0
-	if totalTokens == 0 && !fixedPriceBilling {
+	emptyResponseFree := operation_setting.GetQuotaSetting().EnableEmptyResponseFree && usage.CompletionTokens == 0
+	if emptyResponseFree {
+		quota = 0
+		logContent += "，空回不扣费：输出 token 为 0，已免单"
+	}
+	if totalTokens == 0 && !fixedPriceBilling && !emptyResponseFree {
 		// in this case, must be some error happened
 		// we cannot just return, because we may have to return the pre-consumed quota
 		quota = 0

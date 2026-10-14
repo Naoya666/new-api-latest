@@ -69,6 +69,8 @@ const BILLING_SECTIONS = [
             docs_link: settings['general_setting.docs_link'],
           },
           quota_setting: {
+            enable_empty_response_free:
+              settings['quota_setting.enable_empty_response_free'],
             enable_free_model_pre_consume:
               settings['quota_setting.enable_free_model_pre_consume'],
           },

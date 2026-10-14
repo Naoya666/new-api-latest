@@ -110,12 +110,26 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 		usage                                     *dto.Usage
 		audio, stream, refund, insufficient, tool bool
 		realtime, reserveInsufficient             bool
+		emptyResponseFree                         bool
+		legacyRatio, legacyPrice                  bool
 		wallet, outboundImages                    int
 		groupRatio                                float64
 		want                                      int
 		unit                                      billingexpr.BillingUnit
 		requestedImages, actualImages             int
 	}{
+		{name: "empty legacy ratio response refunds input charge", expression: flat, estimate: 100, emptyResponseFree: true, legacyRatio: true, usage: &dto.Usage{PromptTokens: 100, TotalTokens: 100}},
+		{name: "legacy ratio empty response charges with switch off", expression: flat, estimate: 100, legacyRatio: true, usage: &dto.Usage{PromptTokens: 100, TotalTokens: 100}, want: 100},
+		{name: "nonempty legacy ratio response still charges", expression: flat, estimate: 100, emptyResponseFree: true, legacyRatio: true, usage: &dto.Usage{PromptTokens: 100, CompletionTokens: 1, TotalTokens: 101}, want: 102},
+		{name: "missing legacy usage refunds estimated input", expression: flat, estimate: 100, emptyResponseFree: true, legacyRatio: true},
+		{name: "empty legacy fixed price response is free", expression: flat, emptyResponseFree: true, legacyPrice: true, usage: &dto.Usage{PromptTokens: 100, TotalTokens: 100}},
+		{name: "empty response waives fixed price", expression: flat, emptyResponseFree: true, usage: &dto.Usage{PromptTokens: 100, TotalTokens: 100}, unit: billingexpr.BillingUnitRequest},
+		{name: "empty stream waives input tokens", expression: mixed, estimate: 50000, emptyResponseFree: true, stream: true, usage: &dto.Usage{PromptTokens: 50000, TotalTokens: 50000}, unit: billingexpr.BillingUnitToken},
+		{name: "empty response waives tool surcharge", expression: flat, emptyResponseFree: true, tool: true, usage: &dto.Usage{}, unit: billingexpr.BillingUnitRequest},
+		{name: "missing usage is free when enabled", expression: flat, emptyResponseFree: true, estimate: 100, unit: billingexpr.BillingUnitRequest},
+		{name: "nonempty response still charges when enabled", expression: flat, emptyResponseFree: true, usage: &dto.Usage{PromptTokens: 100, CompletionTokens: 1, TotalTokens: 101}, want: 5000, unit: billingexpr.BillingUnitRequest},
+		{name: "empty audio refunds reservation", expression: flat, emptyResponseFree: true, audio: true, usage: &dto.Usage{PromptTokens: 100, TotalTokens: 100}, unit: billingexpr.BillingUnitRequest},
+		{name: "empty realtime refunds reservation", expression: `tier("base", p * 2 + c * 4)`, estimate: 100, emptyResponseFree: true, realtime: true, usage: &dto.Usage{PromptTokens: 100, TotalTokens: 100}, unit: billingexpr.BillingUnitToken},
 		{name: "missing usage charges once", expression: flat, want: 5000, unit: billingexpr.BillingUnitRequest},
 		{name: "zero usage charges once", expression: flat, usage: &dto.Usage{}, want: 5000, unit: billingexpr.BillingUnitRequest},
 		{name: "stream charges once", expression: flat, stream: true, usage: &dto.Usage{PromptTokens: 100, CompletionTokens: 20, TotalTokens: 120}, want: 5000, unit: billingexpr.BillingUnitRequest},
@@ -142,6 +156,9 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 		{name: "image override cannot exceed remaining wallet", expression: `tier("image", fixed(0.04)) * image_count`, requestedImages: 1, outboundImages: 4, wallet: 40000, reserveInsufficient: true, refund: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			oldQuotaSetting := *operation_setting.GetQuotaSetting()
+			operation_setting.GetQuotaSetting().EnableEmptyResponseFree = tc.emptyResponseFree
+			t.Cleanup(func() { *operation_setting.GetQuotaSetting() = oldQuotaSetting })
 			quota := startingQuota
 			if tc.insufficient {
 				quota = 1
@@ -176,6 +193,13 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 			snapshot := &billingexpr.BillingSnapshot{BillingMode: "tiered_expr", ExprString: tc.expression, ExprHash: billingexpr.ExprHashString(tc.expression), QuotaPerUnit: common.QuotaPerUnit, GroupRatio: group, EstimatedTier: trace.MatchedTier, EstimatedBillingUnit: trace.BillingUnit, EstimatedFixedPrice: trace.FixedPrice, EstimatedQuotaAfterGroup: reservation}
 			snapshot.EstimatedImageCount = trace.ImageCount
 			info := &relaycommon.RelayInfo{UserId: user.Id, TokenId: token.Id, TokenKey: token.Key, ChannelMeta: &relaycommon.ChannelMeta{ChannelId: channel.Id}, OriginModelName: "fixed-test", UsingGroup: "default", UserGroup: "default", UserSetting: dto.UserSetting{BillingPreference: "wallet_only"}, ForcePreConsume: true, StartTime: time.Now(), IsStream: tc.stream, RelayFormat: types.RelayFormatOpenAI, PriceData: hosttypes.PriceData{GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: group}}, TieredBillingSnapshot: snapshot, BillingRequestInput: request}
+			if tc.legacyRatio || tc.legacyPrice {
+				info.TieredBillingSnapshot = nil
+				info.PriceData.ModelRatio = 1
+				info.PriceData.CompletionRatio = 2
+				info.PriceData.UsePrice = tc.legacyPrice
+				info.PriceData.ModelPrice = 0.01
+			}
 			info.SetEstimatePromptTokens(tc.estimate)
 			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 			ctx.Request = httptest.NewRequest("POST", "/v1/chat/completions", nil)
@@ -241,10 +265,21 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 					require.NoError(t, logDB.Where("user_id = ?", user.Id).Take(&log).Error)
 					assert.Equal(t, tc.want, log.Quota)
 					assert.Equal(t, tc.stream, log.IsStream)
+					if tc.emptyResponseFree && (tc.usage == nil || tc.usage.CompletionTokens == 0) {
+						assert.Contains(t, log.Content, "空回不扣费")
+						if tc.usage != nil {
+							assert.Equal(t, tc.usage.PromptTokens, log.PromptTokens)
+							assert.Equal(t, tc.usage.CompletionTokens, log.CompletionTokens)
+						}
+					}
 					assert.NotContains(t, log.Content, "无法扣费")
 					var other map[string]any
 					require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
-					assert.Equal(t, string(tc.unit), other["billing_unit"])
+					if tc.legacyRatio || tc.legacyPrice {
+						assert.NotContains(t, other, "billing_unit")
+					} else {
+						assert.Equal(t, string(tc.unit), other["billing_unit"])
+					}
 					if tc.requestedImages > 0 {
 						count := tc.actualImages
 						if count == 0 {
@@ -286,6 +321,8 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 			}
 			require.NoError(t, db.First(&user, user.Id).Error)
 			require.NoError(t, db.First(&token, token.Id).Error)
+			require.NoError(t, db.First(&channel, channel.Id).Error)
+			assert.Equal(t, int64(tc.want), channel.UsedQuota)
 			assert.Equal(t, quota-tc.want, user.Quota)
 			assert.Equal(t, startingQuota-tc.want, token.RemainQuota)
 			assert.Equal(t, tc.want, user.UsedQuota)
