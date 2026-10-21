@@ -316,3 +316,15 @@ export async function getCheckinLeaderboard(): Promise<
   const res = await api.get('/api/user/checkin/leaderboard')
   return res.data
 }
+
+export async function getKuroFeedQuota(): Promise<
+  ApiResponse<{ quota: number }>
+> {
+  const res = await api.get('/api/user/checkin/feed')
+  return res.data
+}
+
+export async function feedKuro(quota: number): Promise<ApiResponse> {
+  const res = await api.post('/api/user/checkin/feed', { quota })
+  return res.data
+}

@@ -36,13 +36,14 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import { getCheckinLeaderboard } from '../api'
 import type { CheckinLeaderboardItem, StampMasterItem } from '../types'
+import { FeedKuroButton } from './feed-kuro-button'
 
 const KURO_AVATAR_URL =
   'https://cloudflare-imgbed-cly.pages.dev/file/src/1791310172923_CHR_クロ_基_魔法少女.webp'
 const THINKING_GIRL_URL =
   'https://cloudflare-imgbed-cly.pages.dev/file/src/1791310099589_透明背景的金发绿眸思考少女.webp'
 
-export function CheckinLeaderboardCard() {
+export function CheckinLeaderboardCard(props: { onQuotaCleared?: () => void }) {
   const { t } = useTranslation()
   const currentUserId = useAuthStore((s) => s.auth.user?.id)
   const [activeTab, setActiveTab] = useState<'lucky' | 'early' | 'stamp'>(
@@ -209,19 +210,22 @@ export function CheckinLeaderboardCard() {
             </div>
           </div>
 
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className='h-8 gap-1.5 self-start rounded-full border-pink-200/70 text-xs sm:self-center dark:border-pink-800/60'
-            title={t('Refresh leaderboard')}
-          >
-            <RotateCw
-              className={cn('size-3.5', isFetching && 'animate-spin')}
-            />
-            <span>{t('Refresh')}</span>
-          </Button>
+          <div className='flex flex-wrap items-center gap-2'>
+            <FeedKuroButton onSuccess={props.onQuotaCleared} />
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className='h-8 gap-1.5 self-start rounded-full border-pink-200/70 text-xs sm:self-center dark:border-pink-800/60'
+              title={t('Refresh leaderboard')}
+            >
+              <RotateCw
+                className={cn('size-3.5', isFetching && 'animate-spin')}
+              />
+              <span>{t('Refresh')}</span>
+            </Button>
+          </div>
         </div>
 
         {/* 1. 个人专属今日战报 (Highlight Card) */}

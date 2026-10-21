@@ -24,7 +24,8 @@ if tonumber(redis.call('HGET', KEYS[1], 'Id') or '0') ~= tonumber(ARGV[2])
   return -1
 end
 local quota = tonumber(redis.call('HGET', KEYS[1], 'Quota'))
-if quota == nil or quota < tonumber(ARGV[1]) then
+if quota == nil or quota < tonumber(ARGV[1])
+  or (ARGV[4] == 'exact' and quota ~= tonumber(ARGV[1])) then
   return 0
 end
 redis.call('HINCRBY', KEYS[1], 'Quota', -tonumber(ARGV[1]))
@@ -235,6 +236,52 @@ func TryReserveTokenQuota(id int, key string, quota int, unlimited bool) (bool, 
 			common.SysError(fmt.Sprintf("failed to compensate reserved token quota: result=%d error=%v", compensated, compensateErr))
 		}
 		return false, err
+	}
+	return true, nil
+}
+
+// ForfeitUserQuota clears only the positive wallet balance the user confirmed.
+// Compare-and-deduct prevents stale dialogs and concurrent submissions from
+// discarding newly credited quota. Outstanding relay reservations stay intact.
+func ForfeitUserQuota(id, expectedQuota int) (bool, error) {
+	if id <= 0 || expectedQuota <= 0 || expectedQuota > common.MaxWalletQuota {
+		return false, errors.New("invalid quota forfeiture")
+	}
+	if !common.RedisEnabled {
+		result := DB.Model(&User{}).Where("id = ? AND quota = ?", id, expectedQuota).Update("quota", 0)
+		return result.RowsAffected == 1, result.Error
+	}
+
+	// Fail closed on cache errors: in batch mode the database balance can be stale.
+	if _, err := GetUserCache(id); err != nil {
+		return false, err
+	}
+	value, err := common.RDB.Eval(context.Background(), userQuotaReserveScript,
+		[]string{getUserCacheKey(id)}, expectedQuota, id, userCacheSchemaVersion, "exact").Int()
+	result, err := quotaResultFromLua(value, err)
+	if err != nil {
+		return false, err
+	}
+	if result == cacheQuotaMiss {
+		return false, errors.New("quota cache unavailable")
+	}
+	if result != cacheQuotaOK {
+		return false, nil
+	}
+	// A voluntary forfeiture is persisted immediately, even in batch mode, so
+	// an idle user can check in right away. Previously queued relay deltas
+	// remain additive and are still applied normally.
+	persisted := DB.Model(&User{}).Where("id = ?", id).Update("quota", gorm.Expr("quota - ?", expectedQuota))
+	persistErr := persisted.Error
+	if persistErr == nil && persisted.RowsAffected != 1 {
+		persistErr = gorm.ErrRecordNotFound
+	}
+	if persistErr != nil {
+		compensated, compensateErr := cacheApplyUserQuotaDelta(id, int64(expectedQuota))
+		if compensateErr != nil || compensated != cacheQuotaOK {
+			common.SysError(fmt.Sprintf("failed to compensate forfeited quota for user %d: %v", id, compensateErr))
+		}
+		return false, persistErr
 	}
 	return true, nil
 }

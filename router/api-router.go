@@ -136,6 +136,8 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.GET("/checkin", controller.GetCheckinStatus)
 				selfRoute.POST("/checkin", middleware.TurnstileCheck(), controller.DoCheckin)
 				selfRoute.GET("/checkin/leaderboard", controller.GetCheckinLeaderboard)
+				selfRoute.GET("/checkin/feed", controller.GetKuroFeedQuota)
+				selfRoute.POST("/checkin/feed", middleware.UserCriticalRateLimit("feed-kuro"), controller.FeedKuro)
 
 				// Custom OAuth bindings
 				selfRoute.GET("/oauth/bindings", controller.GetUserOAuthBindings)

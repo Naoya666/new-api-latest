@@ -1,13 +1,18 @@
 package model
 
 import (
+	"errors"
 	"math"
+	"os"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -258,4 +263,137 @@ func TestTokenCacheInitPreservesLiveQuotaAndFenceBlocksStaleSnapshot(t *testing.
 	cached, err = cacheGetTokenByKey(token.Key)
 	require.NoError(t, err)
 	assert.Equal(t, 100, cached.RemainQuota)
+}
+
+func TestForfeitUserQuota(t *testing.T) {
+	// The same regression cases run against real SQLite, MySQL and PostgreSQL.
+	if driver := os.Getenv("KURO_TEST_DRIVER"); driver != "" {
+		var dialector gorm.Dialector
+		var dbType common.DatabaseType
+		switch driver {
+		case "mysql":
+			dialector, dbType = mysql.Open(os.Getenv("KURO_TEST_DSN")), common.DatabaseTypeMySQL
+		case "postgres":
+			dialector, dbType = postgres.Open(os.Getenv("KURO_TEST_DSN")), common.DatabaseTypePostgreSQL
+		default:
+			t.Fatalf("unknown database driver %s", driver)
+		}
+		db, err := gorm.Open(dialector, &gorm.Config{})
+		require.NoError(t, err)
+		previousDB, previousType := DB, common.MainDatabaseType()
+		DB = db
+		common.SetMainDatabaseType(dbType)
+		t.Cleanup(func() { DB = previousDB; common.SetMainDatabaseType(previousType) })
+		require.NoError(t, DB.AutoMigrate(&User{}, &Checkin{}))
+	}
+	resetBatchUpdateTestState(t)
+	var version string
+	versionQuery := "SELECT version()"
+	if common.MainDatabaseType() == common.DatabaseTypeSQLite {
+		versionQuery = "SELECT sqlite_version()"
+	}
+	require.NoError(t, DB.Raw(versionQuery).Scan(&version).Error)
+	t.Logf("database version: %s", version)
+	user := createReserveTestUser(t, 100)
+	other := createReserveTestUser(t, 80)
+	for _, amount := range []int{-1, 0, 99, 101, common.MaxWalletQuota + 1} {
+		ok, _ := ForfeitUserQuota(user.Id, amount)
+		assert.False(t, ok)
+		assert.Equal(t, 100, getUserQuotaFromDB(t, user.Id))
+	}
+	var group sync.WaitGroup
+	results := make(chan bool, 2)
+	for range 2 {
+		group.Go(func() {
+			ok, err := ForfeitUserQuota(user.Id, 100)
+			assert.NoError(t, err)
+			results <- ok
+		})
+	}
+	group.Wait()
+	close(results)
+	successes := 0
+	for ok := range results {
+		if ok {
+			successes++
+		}
+	}
+	assert.Equal(t, 1, successes)
+	assert.Zero(t, getUserQuotaFromDB(t, user.Id))
+	assert.Equal(t, 80, getUserQuotaFromDB(t, other.Id))
+	require.NoError(t, DB.First(&user, user.Id).Error)
+	assert.Zero(t, user.UsedQuota)
+	assert.Zero(t, user.RequestCount)
+	var checkins int64
+	require.NoError(t, DB.Model(&Checkin{}).Where("user_id = ?", user.Id).Count(&checkins).Error)
+	assert.Zero(t, checkins)
+	ok, err := ForfeitUserQuota(user.Id, 100)
+	require.NoError(t, err)
+	assert.False(t, ok, "replaying the same request must not charge again")
+	// A newly credited balance must not be cleared by an old confirmation.
+	require.NoError(t, IncreaseUserQuota(user.Id, 120, true))
+	ok, err = ForfeitUserQuota(user.Id, 100)
+	require.NoError(t, err)
+	assert.False(t, ok)
+	assert.Equal(t, 120, getUserQuotaFromDB(t, user.Id))
+	maxUser := createReserveTestUser(t, common.MaxWalletQuota)
+	ok, err = ForfeitUserQuota(maxUser.Id, common.MaxWalletQuota)
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Zero(t, getUserQuotaFromDB(t, maxUser.Id))
+}
+
+func TestForfeitUserQuotaPreservesPendingReservations(t *testing.T) {
+	resetBatchUpdateTestState(t)
+	server := useUserCacheMiniRedis(t)
+	common.BatchUpdateEnabled = true
+	user := createReserveTestUser(t, 100)
+	ok, err := TryReserveUserQuota(user.Id, 30)
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Equal(t, 100, getUserQuotaFromDB(t, user.Id))
+	ok, err = ForfeitUserQuota(user.Id, 100)
+	require.NoError(t, err)
+	assert.False(t, ok, "stale database balance cannot override pending reservations")
+	ok, err = ForfeitUserQuota(user.Id, 70)
+	require.NoError(t, err)
+	require.True(t, ok)
+	quota, err := GetUserQuota(user.Id, false)
+	require.NoError(t, err)
+	assert.Zero(t, quota)
+	ok, err = ForfeitUserQuota(user.Id, 70)
+	require.NoError(t, err)
+	assert.False(t, ok)
+	batchUpdate()
+	assert.Zero(t, getUserQuotaFromDB(t, user.Id))
+	idleUser := createReserveTestUser(t, 50)
+	ok, err = ForfeitUserQuota(idleUser.Id, 50)
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Zero(t, getUserQuotaFromDB(t, idleUser.Id), "forfeiture persists immediately so idle users can check in")
+	server.Close()
+	ok, err = ForfeitUserQuota(user.Id, 30)
+	require.Error(t, err, "cache failures must not fall back to potentially stale database quota")
+	assert.False(t, ok)
+	assert.Zero(t, getUserQuotaFromDB(t, user.Id))
+}
+
+func TestForfeitUserQuotaRestoresBalanceWhenPersistenceFails(t *testing.T) {
+	resetBatchUpdateTestState(t)
+	useUserCacheMiniRedis(t)
+	user := createReserveTestUser(t, 100)
+	_, err := GetUserCache(user.Id)
+	require.NoError(t, err)
+	persistErr := errors.New("forfeiture database unavailable")
+	require.NoError(t, DB.Callback().Update().Before("gorm:update").Register("test:forfeiture-failure", func(tx *gorm.DB) {
+		tx.AddError(persistErr)
+	}))
+	t.Cleanup(func() { DB.Callback().Update().Remove("test:forfeiture-failure") })
+	ok, err := ForfeitUserQuota(user.Id, 100)
+	require.ErrorIs(t, err, persistErr)
+	assert.False(t, ok)
+	quota, err := GetUserQuota(user.Id, false)
+	require.NoError(t, err)
+	assert.Equal(t, 100, quota, "failed persistence must restore the confirmed quota in cache")
+	assert.Equal(t, 100, getUserQuotaFromDB(t, user.Id))
 }

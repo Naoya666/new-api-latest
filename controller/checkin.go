@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
@@ -131,4 +132,45 @@ func writeCheckinError(c *gin.Context, err error) {
 		code, messageKey = "CHECKIN_QUOTA_NOT_BELOW_THRESHOLD", i18n.MsgCheckinQuotaThreshold
 	}
 	c.JSON(http.StatusOK, gin.H{"success": false, "code": code, "message": i18n.T(c, messageKey)})
+}
+
+// GetKuroFeedQuota returns the live wallet balance, including pending deductions.
+func GetKuroFeedQuota(c *gin.Context) {
+	if !operation_setting.GetCheckinSetting().Enabled {
+		writeCheckinError(c, model.ErrCheckinDisabled)
+		return
+	}
+	quota, err := model.GetUserQuota(c.GetInt("id"), false)
+	if err != nil {
+		writeCheckinError(c, model.ErrCheckinUnavailable)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"quota": quota}})
+}
+
+// FeedKuro forfeits the authenticated user's confirmed balance without rewards.
+func FeedKuro(c *gin.Context) {
+	if !operation_setting.GetCheckinSetting().Enabled {
+		writeCheckinError(c, model.ErrCheckinDisabled)
+		return
+	}
+	var req struct {
+		Quota int `json:"quota"`
+	}
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil || req.Quota <= 0 || req.Quota > common.MaxWalletQuota {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": i18n.T(c, i18n.MsgInvalidParams)})
+		return
+	}
+	userID := c.GetInt("id")
+	ok, err := model.ForfeitUserQuota(userID, req.Quota)
+	if err != nil {
+		writeCheckinError(c, model.ErrCheckinUnavailable)
+		return
+	}
+	if !ok {
+		c.JSON(http.StatusConflict, gin.H{"success": false, "code": "QUOTA_CHANGED"})
+		return
+	}
+	model.RecordLog(userID, model.LogTypeSystem, fmt.Sprintf("用户投喂小黑，主动放弃剩余额度 %s，无奖励", logger.LogQuota(req.Quota)))
+	c.JSON(http.StatusOK, gin.H{"success": true})
 }
