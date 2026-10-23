@@ -78,6 +78,7 @@ export interface Login2FAResponse {
 }
 
 export interface ApiResponse<T = unknown> {
+  code?: string
   success: boolean
   message: string
   data?: T
@@ -132,6 +133,7 @@ export interface SystemStatus {
     privacy_policy_enabled?: boolean
     oauth_register_enabled?: boolean
     register_enabled?: boolean
+    registration_code_enabled?: boolean
     password_login_enabled?: boolean
     password_login_encryption_enabled?: boolean
     password_register_enabled?: boolean
@@ -180,6 +182,7 @@ export interface SystemStatus {
   privacy_policy_enabled?: boolean
   oauth_register_enabled?: boolean
   register_enabled?: boolean
+  registration_code_enabled?: boolean
   password_login_enabled?: boolean
   password_login_encryption_enabled?: boolean
   password_register_enabled?: boolean

@@ -292,3 +292,8 @@ custom_oauth.name_empty: "Provider name cannot be empty"
 custom_oauth.has_bindings: "Cannot delete provider with existing user bindings"
 custom_oauth.binding_not_found: "OAuth binding not found"
 custom_oauth.provider_id_field_invalid: "Could not extract user ID from provider response"
+
+# Registration admission
+registration.ticket_invalid: "Registration ticket is invalid or unavailable. Please verify your registration code again."
+registration.capacity_too_low: "The usage limit cannot be lower than the number of registrations already completed."
+registration.used_code_delete: "Used registration codes cannot be deleted. Disable the code instead."

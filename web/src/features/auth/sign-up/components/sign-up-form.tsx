@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
 import { Loader2, Ticket } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
@@ -25,6 +26,8 @@ import { toast } from 'sonner'
 import type { z } from 'zod'
 
 import { Dialog } from '@/components/dialog'
+import { ErrorState } from '@/components/error-state'
+import { LoadingState } from '@/components/loading-state'
 import { PasswordInput } from '@/components/password-input'
 import { Turnstile } from '@/components/turnstile'
 import { Button } from '@/components/ui/button'
@@ -55,11 +58,14 @@ import { AuthOperationError } from '@/lib/secure-verification'
 import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
+import { RegistrationTicketGate } from './registration-ticket-gate'
+
 export function SignUpForm({
   className,
   ...props
 }: React.HTMLAttributes<HTMLFormElement>) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const [isLoading, setIsLoading] = useState(false)
   const [verificationCode, setVerificationCode] = useState('')
   const [agreedToLegal, setAgreedToLegal] = useState(false)
@@ -69,7 +75,19 @@ export function SignUpForm({
   const [turnstileWidgetKey, setTurnstileWidgetKey] = useState(0)
   const legalConsentErrorMessage = t('Please agree to the legal terms first')
 
-  const { status } = useStatus()
+  const { status, loading: statusLoading, error: statusError } = useStatus()
+  const [ticketExpiresAt, setTicketExpiresAt] = useState(0)
+  const registrationEnabled = status?.register_enabled ?? true
+  const ticketRequired = Boolean(status?.registration_code_enabled)
+  const passwordRegistrationEnabled = status?.password_register_enabled ?? true
+  useEffect(() => {
+    if (!ticketExpiresAt) return
+    const timer = window.setTimeout(
+      () => setTicketExpiresAt(0),
+      Math.max(0, ticketExpiresAt * 1000 - Date.now())
+    )
+    return () => window.clearTimeout(timer)
+  }, [ticketExpiresAt])
   const {
     isTurnstileEnabled,
     turnstileSiteKey,
@@ -174,6 +192,10 @@ export function SignUpForm({
         toast.success(t('Account created! Please sign in'))
         redirectToLogin()
       } else {
+        if (res.code === 'REGISTRATION_TICKET_INVALID') {
+          setTicketExpiresAt(0)
+          void queryClient.invalidateQueries({ queryKey: ['status'] })
+        }
         handleServerError(createServerError(res, t('Failed to create account')))
       }
     } catch (error) {
@@ -224,6 +246,11 @@ export function SignUpForm({
           toast.success(t('Signed in via WeChat'))
         }
       } else {
+        if (res.code === 'REGISTRATION_TICKET_INVALID') {
+          handleWeChatDialogChange(false)
+          setTicketExpiresAt(0)
+          void queryClient.invalidateQueries({ queryKey: ['status'] })
+        }
         handleServerError(createServerError(res, t('Login failed')))
       }
     } catch (error: unknown) {
@@ -244,6 +271,23 @@ export function SignUpForm({
     verificationCodeAction = <Loader2 className='h-4 w-4 animate-spin' />
   }
 
+  if (statusLoading) return <LoadingState />
+  if (statusError) {
+    return (
+      <ErrorState
+        onRetry={() =>
+          void queryClient.refetchQueries({ queryKey: ['status'] })
+        }
+      />
+    )
+  }
+  if (!registrationEnabled) {
+    return <p role='status'>{t('Registration is currently closed.')}</p>
+  }
+  if (ticketRequired && !ticketExpiresAt) {
+    return <RegistrationTicketGate onVerified={setTicketExpiresAt} />
+  }
+
   return (
     <Form {...form}>
       <form
@@ -251,70 +295,48 @@ export function SignUpForm({
         className={cn('grid gap-4', className)}
         {...props}
       >
-        {/* Username Field */}
-        <FormField
-          control={form.control}
-          name='username'
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Username')}</FormLabel>
-              <FormControl>
-                <Input placeholder={t('Enter your username')} {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Password Field */}
-        <FormField
-          control={form.control}
-          name='password'
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Password')}</FormLabel>
-              <FormControl>
-                <PasswordInput
-                  placeholder={t('Enter password (8–128 characters)')}
-                  {...field}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Confirm Password Field */}
-        <FormField
-          control={form.control}
-          name='confirmPassword'
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Confirm password')}</FormLabel>
-              <FormControl>
-                <PasswordInput placeholder={t('Confirm password')} {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Email Verification Section */}
-        {emailVerificationRequired && (
+        {ticketRequired && (
+          <div className='flex items-center justify-between gap-2'>
+            <p role='status' className='text-success text-sm'>
+              {t('Ticket verified')}
+            </p>
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              onClick={() => setTicketExpiresAt(0)}
+            >
+              {t('Change registration code')}
+            </Button>
+          </div>
+        )}
+        {passwordRegistrationEnabled && (
           <>
-            {/* Email Field */}
+            {/* Username Field */}
             <FormField
               control={form.control}
-              name='email'
+              name='username'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>
-                    {t('Email (required for verification)')}
-                  </FormLabel>
+                  <FormLabel>{t('Username')}</FormLabel>
                   <FormControl>
-                    <Input
-                      placeholder={t('name@example.com')}
-                      type='email'
+                    <Input placeholder={t('Enter your username')} {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {/* Password Field */}
+            <FormField
+              control={form.control}
+              name='password'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Password')}</FormLabel>
+                  <FormControl>
+                    <PasswordInput
+                      placeholder={t('Enter password (8–128 characters)')}
                       {...field}
                     />
                   </FormControl>
@@ -323,30 +345,74 @@ export function SignUpForm({
               )}
             />
 
-            {/* Verification Code Field */}
-            <div className='flex items-end gap-2'>
-              <div className='flex-1'>
-                <Input
-                  placeholder={t('Verification code')}
-                  value={verificationCode}
-                  onChange={(e) => setVerificationCode(e.target.value)}
+            {/* Confirm Password Field */}
+            <FormField
+              control={form.control}
+              name='confirmPassword'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Confirm password')}</FormLabel>
+                  <FormControl>
+                    <PasswordInput
+                      placeholder={t('Confirm password')}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {/* Email Verification Section */}
+            {emailVerificationRequired && (
+              <>
+                {/* Email Field */}
+                <FormField
+                  control={form.control}
+                  name='email'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>
+                        {t('Email (required for verification)')}
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('name@example.com')}
+                          type='email'
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-              </div>
-              <Button
-                variant='outline'
-                type='button'
-                disabled={
-                  isLoading ||
-                  isSendingCode ||
-                  isActive ||
-                  !emailValue ||
-                  !turnstileReady
-                }
-                onClick={handleSendVerificationCode}
-              >
-                {verificationCodeAction}
-              </Button>
-            </div>
+
+                {/* Verification Code Field */}
+                <div className='flex items-end gap-2'>
+                  <div className='flex-1'>
+                    <Input
+                      placeholder={t('Verification code')}
+                      value={verificationCode}
+                      onChange={(e) => setVerificationCode(e.target.value)}
+                    />
+                  </div>
+                  <Button
+                    variant='outline'
+                    type='button'
+                    disabled={
+                      isLoading ||
+                      isSendingCode ||
+                      isActive ||
+                      !emailValue ||
+                      !turnstileReady
+                    }
+                    onClick={handleSendVerificationCode}
+                  >
+                    {verificationCodeAction}
+                  </Button>
+                </div>
+              </>
+            )}
           </>
         )}
 
@@ -369,22 +435,24 @@ export function SignUpForm({
         />
 
         {/* Submit Button */}
-        <Button
-          type='submit'
-          className='mt-2 w-full justify-center gap-2 font-medium tracking-wide shadow-sm hover:shadow-md transition-all'
-          disabled={
-            isLoading ||
-            (requiresLegalConsent && !agreedToLegal) ||
-            !turnstileReady
-          }
-        >
-          {isLoading ? (
-            <Loader2 className='h-4 w-4 animate-spin' />
-          ) : (
-            <Ticket className='h-4 w-4' />
-          )}
-          {t('Buy Ticket')}
-        </Button>
+        {passwordRegistrationEnabled && (
+          <Button
+            type='submit'
+            className='mt-2 w-full justify-center gap-2 font-medium tracking-wide shadow-sm transition-all hover:shadow-md'
+            disabled={
+              isLoading ||
+              (requiresLegalConsent && !agreedToLegal) ||
+              !turnstileReady
+            }
+          >
+            {isLoading ? (
+              <Loader2 className='h-4 w-4 animate-spin' />
+            ) : (
+              <Ticket className='h-4 w-4' />
+            )}
+            {t('Buy Ticket')}
+          </Button>
+        )}
 
         {oauthRegisterEnabled && (
           <OAuthProviders

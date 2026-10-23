@@ -340,6 +340,8 @@ func migrateDB() error {
 		&User{},
 		&UserSession{},
 		&AuthFlow{},
+		&RegistrationCode{},
+		&RegistrationCodeUse{},
 		&ExternalIdentityClaim{},
 		&PasskeyCredential{},
 		&Option{},

@@ -19,6 +19,7 @@ const (
 	AuditCategorySecurity    = "security"
 	AuditCategoryOperation   = "operation"
 	AuditCategoryAccessToken = "access_token"
+	AuditAuthMethodAnonymous = "anonymous"
 )
 
 // AuditLog is retained independently of usage logs and their cleanup/TTL policy.
@@ -102,8 +103,10 @@ func RecordAuditLog(c *gin.Context, entry AuditLog) {
 	switch entry.ActorRole {
 	case common.RoleCommonUser, common.RoleAdminUser, common.RoleRootUser:
 	default:
-		logger.LogError(ctx, fmt.Sprintf("audit actor role unavailable (request_id=%s, actor_role=%d)", entry.RequestId, entry.ActorRole))
-		entry.ActorRole = 0 // Unknown actors remain visible to root only.
+		if entry.ActorRole != 0 || entry.UserId != 0 || entry.AuthMethod != AuditAuthMethodAnonymous {
+			logger.LogError(ctx, fmt.Sprintf("audit actor role unavailable (request_id=%s, actor_role=%d)", entry.RequestId, entry.ActorRole))
+		}
+		entry.ActorRole = 0 // Anonymous and unknown actors remain visible to root only.
 	}
 	if entry.Username == "" {
 		entry.Username, _ = GetUsernameById(entry.UserId, false)

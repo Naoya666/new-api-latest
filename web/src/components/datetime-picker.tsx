@@ -42,6 +42,8 @@ const calendarLocales = {
 } as const
 
 interface DateTimePickerProps {
+  id?: string
+  'aria-label'?: string
   value?: Date
   onChange?: (date: Date | undefined) => void
   placeholder?: string
@@ -49,6 +51,8 @@ interface DateTimePickerProps {
 }
 
 export function DateTimePicker({
+  id,
+  'aria-label': ariaLabel,
   value,
   onChange,
   placeholder,
@@ -116,6 +120,8 @@ export function DateTimePicker({
         <PopoverTrigger
           render={
             <Button
+              id={id}
+              aria-label={ariaLabel}
               variant='outline'
               className={cn(
                 'flex-1 justify-between font-normal',
@@ -142,6 +148,7 @@ export function DateTimePicker({
         </PopoverContent>
       </Popover>
       <Input
+        aria-label={ariaLabel ? `${ariaLabel} (${t('Time')})` : t('Time')}
         type='time'
         value={time}
         onChange={handleTimeChange}
@@ -155,7 +162,7 @@ export function DateTimePicker({
           size='icon'
           onClick={handleClear}
           className='shrink-0'
-          aria-label='Clear'
+          aria-label={t('Clear')}
         >
           <span aria-hidden='true'>✕</span>
         </Button>

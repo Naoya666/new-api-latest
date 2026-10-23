@@ -34,11 +34,12 @@ type oauthStateRequest struct {
 }
 
 type oauthFlowPayload struct {
-	AffiliateCode   string                         `json:"affiliate_code,omitempty"`
-	Verification    *service.OAuthVerificationFlow `json:"verification,omitempty"`
-	Telegram        *oauth.TelegramOAuthFlow       `json:"telegram,omitempty"`
-	SessionIdentity *service.AuthIdentity          `json:"session_identity,omitempty"`
-	Authorization   *model.AuthFlowAuthorization   `json:"authorization,omitempty"`
+	RegistrationTicketID int64                          `json:"registration_ticket_id,omitempty"`
+	AffiliateCode        string                         `json:"affiliate_code,omitempty"`
+	Verification         *service.OAuthVerificationFlow `json:"verification,omitempty"`
+	Telegram             *oauth.TelegramOAuthFlow       `json:"telegram,omitempty"`
+	SessionIdentity      *service.AuthIdentity          `json:"session_identity,omitempty"`
+	Authorization        *model.AuthFlowAuthorization   `json:"authorization,omitempty"`
 }
 
 // providerParams returns map with Provider key for i18n templates
@@ -67,6 +68,9 @@ func GenerateOAuthCode(c *gin.Context) {
 	userID := 0
 	sessionID := ""
 	flowPayload := oauthFlowPayload{AffiliateCode: request.Aff}
+	if request.Intent == model.AuthFlowIntentLogin {
+		flowPayload.RegistrationTicketID = registrationTicketID(c)
+	}
 	bindingStarted := false
 	if request.Intent == model.AuthFlowIntentLogin && request.Provider == model.ExternalIdentityProviderDiscord {
 		flowSession, err := common.GenerateRandomCharsKey(48)
@@ -354,8 +358,17 @@ func handleOAuthLogin(c *gin.Context, provider oauth.Provider, oauthUser *oauth.
 		writeSecurityOperationError(c, err)
 		return
 	}
+	ticketID := registrationTicketID(c)
+	if ticketID != payload.RegistrationTicketID {
+		ticketID = 0
+	}
+	c.Set("registration_ticket_id", ticketID)
 	user, err := findOrCreateOAuthUser(c, provider, oauthUser, payload.AffiliateCode)
 	if err != nil {
+		if errors.Is(err, model.ErrRegistrationTicketInvalid) {
+			writeRegistrationTicketError(c)
+			return
+		}
 		if errors.Is(err, model.ErrEmailAlreadyTaken) {
 			common.ApiErrorI18n(c, i18n.MsgUserEmailAlreadyTaken)
 			return
@@ -489,6 +502,10 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 		return nil, &OAuthRegistrationDisabledError{}
 	}
 
+	if common.RegistrationCodeEnabled && c.GetInt64("registration_ticket_id") == 0 {
+		return nil, model.ErrRegistrationTicketInvalid
+	}
+
 	// Set up new user
 	user.Username = provider.GetProviderPrefix() + strconv.Itoa(model.GetMaxUserId()+1)
 
@@ -531,7 +548,7 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 		// Custom provider: create user and binding in a transaction
 		err := model.DB.Transaction(func(tx *gorm.DB) error {
 			// Create user
-			if err := user.InsertWithTx(tx, inviterId); err != nil {
+			if err := user.RegisterWithTicketTx(tx, inviterId, c.GetInt64("registration_ticket_id")); err != nil {
 				return err
 			}
 
@@ -557,7 +574,7 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 		// Built-in provider: create user and update provider ID in a transaction
 		err := model.DB.Transaction(func(tx *gorm.DB) error {
 			// Create user
-			if err := user.InsertWithTx(tx, inviterId); err != nil {
+			if err := user.RegisterWithTicketTx(tx, inviterId, c.GetInt64("registration_ticket_id")); err != nil {
 				return err
 			}
 

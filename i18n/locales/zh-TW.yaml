@@ -293,3 +293,8 @@ custom_oauth.name_empty: "供應者名稱不能為空"
 custom_oauth.has_bindings: "無法刪除已有使用者綁定的供應者"
 custom_oauth.binding_not_found: "OAuth 綁定不存在"
 custom_oauth.provider_id_field_invalid: "無法從供應者響應中提取使用者 ID"
+
+# Registration admission
+registration.ticket_invalid: "驗票憑證無效或註冊碼已無法使用，請重新驗票"
+registration.capacity_too_low: "使用次數上限不能低於已成功註冊的次數"
+registration.used_code_delete: "已使用的註冊碼無法刪除，請將其停用"
