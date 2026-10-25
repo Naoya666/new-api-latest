@@ -360,6 +360,7 @@ func AddToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	service.RecordBrowserReview(c, cleanToken.UserId, c.GetInt("role"), "token_create", cleanToken.Id)
 	params["id"] = cleanToken.Id
 	common.SetContextKey(c, constant.ContextKeyTokenAuditSucceeded, true)
 	c.JSON(http.StatusOK, gin.H{

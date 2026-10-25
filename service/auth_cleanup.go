@@ -28,6 +28,9 @@ func StartAuthArtifactCleanup() {
 
 func cleanupAuthArtifacts() {
 	now := time.Now()
+	if err := model.DeleteExpiredBrowserReviewEvents(now); err != nil {
+		common.SysError("failed to delete expired browser review events: " + err.Error())
+	}
 	count, err := model.CountUserSessionsCreatedSince(0, now.Add(-time.Hour).Unix())
 	if err != nil {
 		common.SysError("failed to count hourly user session issuance: " + err.Error())

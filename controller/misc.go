@@ -51,6 +51,7 @@ func GetStatus(c *gin.Context) {
 	legalSetting := system_setting.GetLegalSettings()
 
 	data := gin.H{
+		"browser_review_enabled":       service.BrowserReviewEnabled(),
 		"version":                      common.Version,
 		"start_time":                   common.StartTime,
 		"email_verification":           common.EmailVerificationEnabled,

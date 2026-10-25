@@ -339,6 +339,7 @@ func migrateDB() error {
 		&Token{},
 		&User{},
 		&UserSession{},
+		&BrowserReviewEvent{},
 		&AuthFlow{},
 		&RegistrationCode{},
 		&RegistrationCodeUse{},

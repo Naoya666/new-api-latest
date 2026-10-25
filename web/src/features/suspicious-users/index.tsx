@@ -39,6 +39,7 @@ import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { createServerError } from '@/lib/server-error-message'
 
 import { getSuspiciousUsers } from './api'
+import { BrowserReviewDialog } from './components/browser-review-dialog'
 import { useSuspiciousUserColumns } from './components/suspicious-user-columns'
 import type { RiskSeverity, SuspiciousUser } from './types'
 
@@ -153,6 +154,9 @@ export function SuspiciousUsers() {
         <SectionPageLayout.Title>
           {t('Suspicious Users')}
         </SectionPageLayout.Title>
+        <SectionPageLayout.Actions>
+          <BrowserReviewDialog />
+        </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
           {query.isError ? (
             <ErrorState

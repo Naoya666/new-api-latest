@@ -198,6 +198,7 @@ func writeLoginResponse(c *gin.Context, user *model.User, bundle *service.AuthBu
 	model.UpdateUserLastLoginAt(user.Id)
 	service.WriteRefreshCookie(c, bundle.RefreshToken)
 	setAuthNoStore(c)
+	service.RecordBrowserReview(c, user.Id, user.Role, "login", 0)
 	recordLoginAudit(user, c)
 	c.JSON(http.StatusOK, gin.H{
 		"message": "",
