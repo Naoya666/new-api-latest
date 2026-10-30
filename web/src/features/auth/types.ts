@@ -89,6 +89,7 @@ export interface ApiResponse<T = unknown> {
 // ============================================================================
 
 export interface SystemStatus {
+  global_api_ip_log_enabled?: boolean
   success?: boolean
   message?: string
   data?: {

@@ -51,6 +51,7 @@ func GetStatus(c *gin.Context) {
 	legalSetting := system_setting.GetLegalSettings()
 
 	data := gin.H{
+		"global_api_ip_log_enabled":    common.OptionMap["GlobalApiIPLogEnabled"] == "true",
 		"browser_review_enabled":       service.BrowserReviewEnabled(),
 		"version":                      common.Version,
 		"start_time":                   common.StartTime,

@@ -915,3 +915,84 @@ func TestSecurityRoutesDisableCachingBeforeAuthentication(t *testing.T) {
 		})
 	}
 }
+
+func TestGlobalAPIIPLogOptionUsesSystemSettingsPermissions(t *testing.T) {
+	previousDB, previousLogDB, previousOptions := model.DB, model.LOG_DB, common.OptionMap
+	previousRedis := common.RedisEnabled
+	previousMain, previousLog := common.MainDatabaseType(), common.LogDatabaseType()
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.Option{}, &model.AuditLog{}))
+	model.DB, model.LOG_DB = db, db
+	common.RedisEnabled = false
+	common.OptionMap = map[string]string{"GlobalApiIPLogEnabled": "false"}
+	common.SetDatabaseTypes(common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
+	t.Cleanup(func() {
+		model.DB, model.LOG_DB, common.OptionMap = previousDB, previousLogDB, previousOptions
+		common.RedisEnabled = previousRedis
+		common.SetDatabaseTypes(previousMain, previousLog)
+		sqlDB, err := db.DB()
+		require.NoError(t, err)
+		require.NoError(t, sqlDB.Close())
+	})
+	outer := gin.New()
+	SetApiRouter(outer)
+	for _, tc := range []struct {
+		name   string
+		role   int
+		status int
+	}{
+		{"anonymous", 0, http.StatusUnauthorized},
+		{"user", common.RoleCommonUser, http.StatusForbidden},
+		{"admin", common.RoleAdminUser, http.StatusForbidden},
+		{"root", common.RoleRootUser, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPut, "/api/option/", strings.NewReader(`{"key":"GlobalApiIPLogEnabled","value":true}`))
+			request.Header.Set("Content-Type", "application/json")
+			if tc.role != 0 {
+				token := "ip-settings-" + tc.name
+				user := &model.User{Username: tc.name, Role: tc.role, Status: common.UserStatusEnabled, Group: "default", AccessToken: &token, AffCode: "ip-settings-" + tc.name}
+				require.NoError(t, db.Create(user).Error)
+				request.Header.Set("Authorization", "Bearer "+token)
+			}
+			response := httptest.NewRecorder()
+			outer.ServeHTTP(response, request)
+			require.Equal(t, tc.status, response.Code, response.Body.String())
+			if tc.role != common.RoleRootUser {
+				var count int64
+				require.NoError(t, db.Model(&model.Option{}).Count(&count).Error)
+				assert.Zero(t, count)
+				assert.Equal(t, "false", common.OptionMap["GlobalApiIPLogEnabled"])
+				return
+			}
+			var result struct {
+				Success bool `json:"success"`
+			}
+			require.NoError(t, common.Unmarshal(response.Body.Bytes(), &result))
+			require.True(t, result.Success, response.Body.String())
+			var stored model.Option
+			require.NoError(t, db.Where(&model.Option{Key: "GlobalApiIPLogEnabled"}).First(&stored).Error)
+			assert.Equal(t, "true", stored.Value)
+			assert.True(t, model.ShouldRecordAPIIP(0))
+
+			statusResponse := performPluginRequest(outer, http.MethodGet, "/api/status")
+			require.Equal(t, http.StatusOK, statusResponse.Code)
+			var statusBody struct {
+				Data struct {
+					GlobalIP bool `json:"global_api_ip_log_enabled"`
+				} `json:"data"`
+			}
+			require.NoError(t, common.Unmarshal(statusResponse.Body.Bytes(), &statusBody))
+			assert.True(t, statusBody.Data.GlobalIP, "personal settings can discover the global policy")
+
+			invalidRequest := httptest.NewRequest(http.MethodPut, "/api/option/", strings.NewReader(`{"key":"GlobalApiIPLogEnabled","value":"invalid"}`))
+			invalidRequest.Header.Set("Authorization", request.Header.Get("Authorization"))
+			invalidResponse := httptest.NewRecorder()
+			outer.ServeHTTP(invalidResponse, invalidRequest)
+			require.NoError(t, common.Unmarshal(invalidResponse.Body.Bytes(), &result))
+			assert.False(t, result.Success)
+			assert.True(t, model.ShouldRecordAPIIP(0), "invalid HTTP updates must not change the policy")
+		})
+	}
+}

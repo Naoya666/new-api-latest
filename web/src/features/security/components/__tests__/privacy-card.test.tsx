@@ -49,10 +49,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function renderPrivacy() {
+function renderPrivacy(globalEnabled = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
+  client.setQueryData(['status'], { global_api_ip_log_enabled: globalEnabled })
   const onUpdate = vi.fn()
   const rendered = render(
     <QueryClientProvider client={client}>
@@ -64,6 +65,39 @@ function renderPrivacy() {
 }
 
 describe('privacy settings', () => {
+  it('global IP logging keeps its notice visible when the personal switch is turned off', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { success: true, data: profile },
+    })
+    const put = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
+    const user = userEvent.setup()
+    const { onUpdate } = renderPrivacy(true)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The administrator has enabled global IP logging.'
+    )
+    await user.click(screen.getByRole('switch', { name: 'Record IP Address' }))
+    expect(
+      screen.getByRole('switch', { name: 'Record IP Address' })
+    ).not.toBeChecked()
+    expect(screen.getByRole('status')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Save Settings' }))
+    await waitFor(() => expect(onUpdate).toHaveBeenCalled())
+    expect(put).toHaveBeenCalledWith(
+      '/api/user/setting',
+      expect.objectContaining({ record_ip_log: false })
+    )
+  })
+
+  it('global IP logging disabled leaves personal settings without an override notice', () => {
+    renderPrivacy(false)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('switch', { name: 'Record IP Address' })
+    ).toBeEnabled()
+  })
+
   it('keyboard toggling off saves false and refreshes the displayed profile', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({
       data: { success: true, data: profile },

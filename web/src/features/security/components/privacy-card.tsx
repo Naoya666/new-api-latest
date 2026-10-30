@@ -29,6 +29,7 @@ import { TitledCard } from '@/components/ui/titled-card'
 import { updateUserSettings } from '@/features/profile/api'
 import { parseUserSettings } from '@/features/profile/lib/format'
 import type { UserProfile } from '@/features/profile/types'
+import { useStatus } from '@/hooks/use-status'
 import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 
@@ -39,6 +40,7 @@ type PrivacyCardProps = {
 
 export function PrivacyCard(props: PrivacyCardProps) {
   const { t } = useTranslation()
+  const { status } = useStatus()
   const [recordIpLog, setRecordIpLog] = useState(() =>
     Boolean(parseUserSettings(props.profile.setting).record_ip_log)
   )
@@ -78,6 +80,13 @@ export function PrivacyCard(props: PrivacyCardProps) {
           disabled={save.isPending}
         />
       </div>
+      {status?.global_api_ip_log_enabled === true && (
+        <p role='status' className='text-muted-foreground mt-3 text-sm'>
+          {t(
+            'The administrator has enabled global IP logging. Turning off your personal switch will not stop recording IP addresses.'
+          )}
+        </p>
+      )}
       <div className='mt-4 flex justify-end'>
         <Button
           type='button'
