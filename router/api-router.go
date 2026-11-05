@@ -289,6 +289,7 @@ func SetApiRouter(router *gin.Engine) {
 			tokenRoute.POST("/batch/keys", middleware.CriticalRateLimit(), middleware.DisableCache(), controller.GetTokenKeysBatch)
 		}
 		apiRouter.GET("/risk/browser-review", middleware.DisableCache(), middleware.AdminAuth(), controller.GetBrowserReview)
+		apiRouter.GET("/risk/ip-info", middleware.DisableCache(), middleware.AdminAuth(), controller.GetRiskIPInfo)
 		apiRouter.GET("/risk/token-creations/users", middleware.DisableCache(), middleware.AdminAuth(), controller.GetSuspiciousTokenCreationUsers)
 
 		usageRoute := apiRouter.Group("/usage")

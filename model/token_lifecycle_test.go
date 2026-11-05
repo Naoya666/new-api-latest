@@ -2,8 +2,12 @@ package model
 
 import (
 	"context"
+	"errors"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,6 +18,7 @@ import (
 	"github.com/go-redis/redis/v8"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/clickhouse"
 	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -213,4 +218,310 @@ func TestTokenExpirationBoundary(t *testing.T) {
 	}
 	assert.NoError(t, operation_setting.ValidatePeriodicExpirationTime("00:00"))
 	assert.NoError(t, operation_setting.ValidatePeriodicExpirationTime("23:59"))
+}
+
+func TestSuspiciousActivityDeduplicationAndWindow(t *testing.T) {
+	logs := []Log{
+		{UserId: 1, CreatedAt: 100, Type: LogTypeError, RequestId: "retry", Ip: "203.0.113.1", Other: `{"status_code":429}`},
+		{UserId: 1, CreatedAt: 101, Type: LogTypeConsume, RequestId: "retry", Ip: "203.0.113.1", UseTime: 4, TokenId: 7, TokenName: "key"},
+		{UserId: 1, CreatedAt: 102, Type: LogTypeError, RequestId: "rpm", Ip: "203.0.113.2", Other: `{"admin_info":{"risk_event":"newapi_rpm_limit"},"status_code":429}`},
+		{UserId: 1, CreatedAt: 160, Type: LogTypeConsume, RequestId: "third", Ip: "203.0.113.3", UseTime: 2},
+		{UserId: 1, CreatedAt: 161, Type: LogTypeConsume, RequestId: "boundary", Ip: "203.0.113.4", UseTime: 3},
+		{UserId: 1, CreatedAt: 162, Type: LogTypeError, Ip: "", Other: `{"status_code":429}`},
+		{UserId: 2, CreatedAt: 101, Type: LogTypeConsume, RequestId: "retry", Ip: "203.0.113.1"},
+		{UserId: 3, CreatedAt: 103, Type: LogTypeConsume, RequestId: "other", Ip: "203.0.113.1"},
+	}
+	rows := AggregateSuspiciousActivity(logs)
+	row := rows[1]
+	require.NotNil(t, row)
+	assert.Equal(t, 5, row.RequestCount, "retry records represent one client request")
+	assert.Equal(t, 4, row.IPCount)
+	assert.Equal(t, 4, row.IPRequestCount)
+	assert.Equal(t, 1, row.SharedIPCount)
+	assert.Equal(t, 3, row.PeakIPs, "the left edge of the 60-second window is excluded")
+	assert.Equal(t, 3, row.PeakRequests)
+	assert.Equal(t, 1, row.RPMRejects, "upstream 429 and unmarked errors are not gateway RPM rejections")
+	assert.Equal(t, 3.0, row.AverageSeconds)
+	assert.EqualValues(t, 101, row.FirstRequestAt)
+	assert.EqualValues(t, 162, row.LastRequestAt)
+	require.Len(t, row.RequestTokens, 1)
+	assert.Equal(t, RequestTokenEvidence{ID: 7, Name: "key", Requests: 1}, row.RequestTokens[0])
+	ScoreSuspiciousActivity(row)
+	assert.Equal(t, 70, row.Score)
+	assert.Equal(t, "high", row.Severity)
+	reversed := slices.Clone(logs)
+	slices.Reverse(reversed)
+	reordered := AggregateSuspiciousActivity(reversed)[1]
+	ScoreSuspiciousActivity(reordered)
+	assert.Equal(t, row, reordered, "database row order must not change retry deduplication or peak counts")
+
+	normal := AggregateSuspiciousActivity([]Log{{UserId: 4, CreatedAt: 100, Type: LogTypeConsume}})[4]
+	ScoreSuspiciousActivity(normal)
+	assert.Zero(t, normal.Score)
+	assert.Zero(t, normal.IPCount)
+	assert.Zero(t, normal.RPMRejects)
+	for _, tc := range []struct {
+		score int
+		row   SuspiciousUserActivity
+	}{
+		{10, SuspiciousUserActivity{SuspiciousTokenCreationUser: SuspiciousTokenCreationUser{RelatedIPs: []SuspiciousTokenCreationEvidence{{DistinctUserCount: 2}}}}},
+		{20, SuspiciousUserActivity{IPCount: 10}},
+		{25, SuspiciousUserActivity{RPMRejects: 1}},
+		{100, SuspiciousUserActivity{IPCount: 40, PeakIPs: 8, SharedIPCount: 4, PeakRequests: 200, RPMRejects: 20, SuspiciousTokenCreationUser: SuspiciousTokenCreationUser{RelatedIPs: []SuspiciousTokenCreationEvidence{{DistinctUserCount: 10}}}}},
+	} {
+		ScoreSuspiciousActivity(&tc.row)
+		assert.Equal(t, tc.score, tc.row.Score)
+	}
+}
+
+func TestSuspiciousActivityDatabases(t *testing.T) {
+	cases := []struct {
+		name, dsn string
+		dialector func(string) gorm.Dialector
+	}{
+		{"sqlite", ":memory:", sqlite.Open},
+		{"mysql", os.Getenv("TEST_MYSQL_DSN"), mysql.Open},
+		{"postgres", os.Getenv("TEST_POSTGRES_DSN"), postgres.Open},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.dsn == "" {
+				t.Skip("database DSN not configured")
+			}
+			db, err := gorm.Open(tc.dialector(tc.dsn), &gorm.Config{})
+			require.NoError(t, err)
+			sqlDB, err := db.DB()
+			require.NoError(t, err)
+			sqlDB.SetMaxOpenConns(1)
+			t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
+			oldDB, oldLogDB, oldGroup, oldKey := DB, LOG_DB, commonGroupCol, commonKeyCol
+			DB, LOG_DB = db, db
+			commonGroupCol, commonKeyCol = "`group`", "`key`"
+			if tc.name == "postgres" {
+				commonGroupCol, commonKeyCol = `"group"`, `"key"`
+			}
+			t.Cleanup(func() { DB, LOG_DB, commonGroupCol, commonKeyCol = oldDB, oldLogDB, oldGroup, oldKey })
+			// Tests use disposable databases supplied through the TEST_* DSNs.
+			require.NoError(t, db.Migrator().DropTable(&Token{}, &User{}, &Log{}))
+			require.NoError(t, db.AutoMigrate(&User{}, &Token{}, &Log{}))
+			var version string
+			query := "SELECT VERSION()"
+			if tc.name == "sqlite" {
+				query = "SELECT sqlite_version()"
+			}
+			require.NoError(t, db.Raw(query).Scan(&version).Error)
+			t.Logf("database=%s version=%s", tc.name, version)
+			users := []User{{Username: "activity-only", AffCode: "activity-only", Group: "default"}, {Username: "creation-one", AffCode: "creation-one", Group: "default"}, {Username: "creation-two", AffCode: "creation-two", Group: "default"}, {Username: "ordinary", AffCode: "ordinary", Group: "default"}}
+			require.NoError(t, db.Create(&users).Error)
+			require.NoError(t, db.Create(&[]Token{{UserId: users[1].Id, Key: "risk-key-one", CreatedIp: "203.0.113.1", CreatedTime: 100}, {UserId: users[2].Id, Key: "risk-key-two", CreatedIp: "203.0.113.1", CreatedTime: 110}}).Error)
+			logs := []Log{
+				{UserId: users[0].Id, Type: LogTypeConsume, CreatedAt: 110, Ip: "198.51.100.1", RequestId: "one", TokenId: 10, TokenName: "token", UseTime: 3},
+				{UserId: users[0].Id, Type: LogTypeConsume, CreatedAt: 111, Ip: "198.51.100.2", RequestId: "two"},
+				{UserId: users[0].Id, Type: LogTypeError, CreatedAt: 112, Ip: "198.51.100.3", RequestId: "three", Other: `{"admin_info":{"risk_event":"newapi_rpm_limit"}}`},
+				{UserId: users[3].Id, Type: LogTypeConsume, CreatedAt: 112, Ip: "198.51.100.10", RequestId: "ordinary"},
+				{UserId: users[3].Id, Type: LogTypeError, CreatedAt: 130, Ip: "198.51.100.11", RequestId: "outside", Other: `{"admin_info":{"risk_event":"newapi_rpm_limit"}}`},
+				{UserId: users[1].Id, Type: LogTypeConsume, CreatedAt: 86400, Ip: "198.51.100.1", RequestId: "next-day"},
+				{UserId: users[2].Id, Type: LogTypeConsume, CreatedAt: 172800, Ip: "198.51.100.1", RequestId: "third-day"},
+			}
+			require.NoError(t, db.Create(&logs).Error)
+			var logQueries atomic.Int64
+			require.NoError(t, db.Callback().Query().Before("gorm:query").Register("risk_cache_queries", func(tx *gorm.DB) {
+				if tx.Statement.Table == "logs" {
+					logQueries.Add(1)
+				}
+			}))
+
+			rows, partial, err := FindSuspiciousUsers(t.Context(), 100, 130, "", "", "")
+			require.NoError(t, err)
+			assert.False(t, partial)
+			require.Len(t, rows, 3)
+			assert.Equal(t, "activity-only", rows[0].Username)
+			assert.Equal(t, 50, rows[0].Score)
+			assert.Equal(t, 3, rows[0].RequestCount)
+			assert.Equal(t, "medium", rows[0].Severity)
+			assert.Equal(t, 1, rows[0].RequestTokenCount)
+			filtered, _, err := FindSuspiciousUsers(t.Context(), 100, 130, "activity-only", "198.51.100.2", "medium")
+			require.NoError(t, err)
+			require.Len(t, filtered, 1)
+			assert.Equal(t, 3, filtered[0].RequestCount, "IP filters select users without changing their evidence window")
+			filtered, _, err = FindSuspiciousUsers(t.Context(), 100, 130, "activity-only", "", "high")
+			require.NoError(t, err)
+			assert.Empty(t, filtered)
+
+			assert.EqualValues(t, 1, logQueries.Load(), "changing user/IP/severity filters must reuse the same window snapshot")
+			paged, err := FindSuspiciousUsersPage(t.Context(), SuspiciousUsersQuery{Start: 100, End: 130, Page: 2, PageSize: 1})
+			require.NoError(t, err)
+			require.Len(t, paged.Items, 1)
+			assert.Equal(t, 3, paged.Total)
+			assert.EqualValues(t, 1, logQueries.Load(), "pagination must not reread request logs")
+
+			expanded, _, err := FindSuspiciousUsers(t.Context(), 100, 172801, "activity-only", "", "")
+			require.NoError(t, err)
+			require.Len(t, expanded, 1)
+			assert.Equal(t, 1, expanded[0].SharedIPCount, "shared accounts across days must be evaluated in the selected window")
+			assert.Equal(t, 70, expanded[0].Score)
+			boundary, _, err := FindSuspiciousUsers(t.Context(), 100, 172800, "activity-only", "", "")
+			require.NoError(t, err)
+			require.Len(t, boundary, 1)
+			assert.Zero(t, boundary[0].SharedIPCount, "the exclusive upper bound must not include a third account")
+			filtered, _, err = FindSuspiciousUsers(t.Context(), 200, 300, "", "", "")
+			require.NoError(t, err)
+			assert.Empty(t, filtered)
+		})
+	}
+}
+
+func TestSuspiciousActivitySeparateClickHouseLogDatabase(t *testing.T) {
+	dsn := os.Getenv("TEST_CLICKHOUSE_DSN")
+	if dsn == "" {
+		t.Skip("TEST_CLICKHOUSE_DSN is not configured")
+	}
+	mainDB, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	logDB, err := gorm.Open(clickhouse.Open(dsn), &gorm.Config{})
+	require.NoError(t, err)
+	previousDB, previousLogDB, previousGroup, previousKey := DB, LOG_DB, commonGroupCol, commonKeyCol
+	DB, LOG_DB = mainDB, logDB
+	commonGroupCol, commonKeyCol = "`group`", "`key`"
+	t.Cleanup(func() {
+		DB, LOG_DB, commonGroupCol, commonKeyCol = previousDB, previousLogDB, previousGroup, previousKey
+	})
+	mainSQL, err := mainDB.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, mainSQL.Close()) })
+	logSQL, err := logDB.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, logSQL.Close()) })
+	require.NoError(t, mainDB.AutoMigrate(&User{}, &Token{}))
+	require.NoError(t, logDB.Exec("DROP TABLE IF EXISTS logs").Error)
+	require.NoError(t, logDB.Exec(clickHouseLogCreateTableSQL(0)).Error)
+	var version string
+	require.NoError(t, logDB.Raw("SELECT version()").Scan(&version).Error)
+	t.Logf("ClickHouse version=%s", version)
+	user := User{Username: "clickhouse-risk", AffCode: "clickhouse-risk", Group: "default"}
+	require.NoError(t, mainDB.Create(&user).Error)
+	require.NoError(t, logDB.Create(&Log{UserId: user.Id, CreatedAt: 110, Type: LogTypeError, Ip: "198.51.100.1", RequestId: "ch-rpm", Other: `{"admin_info":{"risk_event":"newapi_rpm_limit"}}`}).Error)
+	rows, partial, err := FindSuspiciousUsers(t.Context(), 100, 120, "", "", "")
+	require.NoError(t, err)
+	assert.False(t, partial)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "clickhouse-risk", rows[0].Username)
+	assert.Equal(t, 1, rows[0].RPMRejects)
+	assert.Equal(t, 25, rows[0].Score)
+}
+
+func TestSuspiciousUserAnalysisCacheExpiryEvictionAndRetry(t *testing.T) {
+	cache := newSuspiciousUserAnalysisCache()
+	var clock atomic.Int64
+	clock.Store(time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC).UnixNano())
+	cache.now = func() time.Time { return time.Unix(0, clock.Load()) }
+	counts := make(map[int64]int)
+	for _, window := range []int64{1, 2, 3, 4, 1, 5, 2} {
+		_, err := cache.get(t.Context(), suspiciousUserAnalysisKey{Start: window}, func(context.Context) (*suspiciousUserAnalysis, error) {
+			counts[window]++
+			return &suspiciousUserAnalysis{}, nil
+		})
+		require.NoError(t, err)
+		clock.Add(int64(time.Second))
+	}
+	assert.Equal(t, 1, counts[1], "recently used windows should survive eviction")
+	assert.Equal(t, 2, counts[2], "the least recently used window should be recomputed")
+	clock.Add(int64(time.Minute))
+	_, err := cache.get(t.Context(), suspiciousUserAnalysisKey{Start: 1}, func(context.Context) (*suspiciousUserAnalysis, error) {
+		counts[1]++
+		return &suspiciousUserAnalysis{}, nil
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 2, counts[1], "expired windows must be refreshed")
+	attempts := 0
+	for range 2 {
+		_, err = cache.get(t.Context(), suspiciousUserAnalysisKey{Start: 9}, func(context.Context) (*suspiciousUserAnalysis, error) {
+			attempts++
+			return nil, errors.New("database unavailable")
+		})
+		require.EqualError(t, err, "database unavailable")
+	}
+	assert.Equal(t, 2, attempts, "failed calculations must not be cached")
+}
+
+func TestSuspiciousUserAnalysisCacheSharesCalculationAfterCallerCancellation(t *testing.T) {
+	cache := newSuspiciousUserAnalysisCache()
+	started, release := make(chan struct{}), make(chan struct{})
+	firstContext, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	firstResult := make(chan error, 1)
+	var loads atomic.Int64
+	loader := func(ctx context.Context) (*suspiciousUserAnalysis, error) {
+		loads.Add(1)
+		close(started)
+		<-release
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		return &suspiciousUserAnalysis{Partial: true}, nil
+	}
+	key := suspiciousUserAnalysisKey{Start: 100, End: 200}
+	go func() { _, err := cache.get(firstContext, key, loader); firstResult <- err }()
+	<-started
+	cancel()
+	require.ErrorIs(t, <-firstResult, context.Canceled)
+	secondResult := make(chan *suspiciousUserAnalysis, 1)
+	secondError := make(chan error, 1)
+	go func() { result, err := cache.get(t.Context(), key, loader); secondResult <- result; secondError <- err }()
+	close(release)
+	require.NoError(t, <-secondError)
+	analysis := <-secondResult
+	require.NotNil(t, analysis)
+	assert.True(t, analysis.Partial)
+	assert.EqualValues(t, 1, loads.Load(), "identical windows share the in-flight calculation or its completed cache entry")
+}
+
+func TestSuspiciousUserPagesDoNotMutateCachedEvidence(t *testing.T) {
+	cache := newSuspiciousUserAnalysisCache()
+	previous := riskAnalysisCache
+	riskAnalysisCache = cache
+	t.Cleanup(func() { riskAnalysisCache = previous })
+	row := SuspiciousUserActivity{
+		SuspiciousTokenCreationUser: SuspiciousTokenCreationUser{UserID: 1, Username: "cached-user", Severity: "high", RelatedIPs: []SuspiciousTokenCreationEvidence{{IP: "198.51.100.1"}}},
+		Score:                       75, Dimensions: []RiskDimension{{Key: "peak_ips", Value: 3, Points: 25}},
+		SharedIPs: []RequestIPEvidence{{IP: "203.0.113.1", Users: 3}}, RequestTokens: []RequestTokenEvidence{{ID: 7, Name: "token", Requests: 2}},
+	}
+	for i := range 25 {
+		row.RequestIPs = append(row.RequestIPs, RequestIPEvidence{IP: "203.0.113." + strconv.Itoa(i), Requests: 25 - i})
+	}
+	snapshot := &suspiciousUserAnalysis{Rows: []SuspiciousUserActivity{row, {SuspiciousTokenCreationUser: SuspiciousTokenCreationUser{UserID: 2, Username: "other", Severity: "low"}, Score: 10}}}
+	_, err := cache.get(t.Context(), suspiciousUserAnalysisKey{Start: 100, End: 200, MainDB: DB, LogDB: LOG_DB}, func(context.Context) (*suspiciousUserAnalysis, error) { return snapshot, nil })
+	require.NoError(t, err)
+	query := SuspiciousUsersQuery{Start: 100, End: 200, Page: 1, PageSize: 1}
+	page, err := FindSuspiciousUsersPage(t.Context(), query)
+	require.NoError(t, err)
+	assert.Equal(t, 2, page.Total)
+	require.Len(t, page.Items, 1)
+	require.Len(t, page.Items[0].RequestIPs, 20)
+	page.Items[0].RequestIPs[0].IP = "masked"
+	page.Items[0].SharedIPs[0].IP = "masked"
+	page.Items[0].RelatedIPs[0].IP = "masked"
+	page.Items[0].Dimensions[0].Points = 0
+	page.Items[0].RequestTokens[0].Name = "changed"
+	query.IP = "203.0.113.24"
+	fresh, err := FindSuspiciousUsersPage(t.Context(), query)
+	require.NoError(t, err)
+	require.Len(t, fresh.Items, 1)
+	assert.Equal(t, 1, fresh.Total)
+	assert.Equal(t, "203.0.113.0", fresh.Items[0].RequestIPs[0].IP)
+	assert.Equal(t, "203.0.113.1", fresh.Items[0].SharedIPs[0].IP)
+	assert.Equal(t, "198.51.100.1", fresh.Items[0].RelatedIPs[0].IP)
+	assert.Equal(t, 25, fresh.Items[0].Dimensions[0].Points)
+	assert.Equal(t, "token", fresh.Items[0].RequestTokens[0].Name)
+	query.IP = ""
+	query.Page = 2
+	second, err := FindSuspiciousUsersPage(t.Context(), query)
+	require.NoError(t, err)
+	require.Len(t, second.Items, 1)
+	assert.Equal(t, 2, second.Items[0].UserID)
+	query.Page = int(^uint(0) >> 1)
+	empty, err := FindSuspiciousUsersPage(t.Context(), query)
+	require.NoError(t, err)
+	assert.Empty(t, empty.Items)
+	assert.Equal(t, 2, empty.Total)
 }

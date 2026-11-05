@@ -26,6 +26,20 @@ import { useAuthStore } from '@/stores/auth-store'
 const searchSchema = z.object({
   page: z.number().optional().catch(1),
   pageSize: z.number().optional().catch(undefined),
+  start_timestamp: z
+    .number()
+    .int()
+    .min(0)
+    .max(253402300799)
+    .optional()
+    .catch(undefined),
+  end_timestamp: z
+    .number()
+    .int()
+    .min(0)
+    .max(253402300799)
+    .optional()
+    .catch(undefined),
   cycle: z.string().optional().catch(''),
   username: z.string().optional().catch(''),
   ip: z.string().optional().catch(''),

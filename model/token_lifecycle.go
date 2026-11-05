@@ -116,7 +116,11 @@ func severityRank(severity string) int {
 }
 
 func FindSuspiciousTokenCreationUsers(start, end int64, username, ip, severity string) ([]SuspiciousTokenCreationUser, error) {
-	groupQuery := DB.Unscoped().Model(&Token{}).
+	return findSuspiciousTokenCreationUsers(context.Background(), start, end, username, ip, severity)
+}
+
+func findSuspiciousTokenCreationUsers(ctx context.Context, start, end int64, username, ip, severity string) ([]SuspiciousTokenCreationUser, error) {
+	groupQuery := DB.WithContext(ctx).Unscoped().Model(&Token{}).
 		Select("created_ip, COUNT(DISTINCT user_id) AS distinct_user_count, COUNT(*) AS total_token_count").
 		Where("created_time >= ? AND created_time < ? AND created_ip <> ''", start, end).
 		Group("created_ip").
@@ -147,7 +151,7 @@ func FindSuspiciousTokenCreationUsers(start, end int64, username, ip, severity s
 	for batchStart := 0; batchStart < len(ips); batchStart += 100 {
 		batchEnd := min(batchStart+100, len(ips))
 		var batch []suspiciousTokenUserAggregate
-		err := DB.Unscoped().Model(&Token{}).
+		err := DB.WithContext(ctx).Unscoped().Model(&Token{}).
 			Select("created_ip, user_id, COUNT(*) AS user_token_count, MIN(created_time) AS first_created_at, MAX(created_time) AS last_created_at").
 			Where("created_time >= ? AND created_time < ? AND created_ip IN ?", start, end, ips[batchStart:batchEnd]).
 			Group("created_ip, user_id").
@@ -168,7 +172,7 @@ func FindSuspiciousTokenCreationUsers(start, end int64, username, ip, severity s
 		userIDs = append(userIDs, aggregates[i].UserID)
 	}
 	var users []User
-	query := DB.Unscoped().Select("id", "username", "status", commonGroupCol).Where("id IN ?", userIDs)
+	query := DB.WithContext(ctx).Unscoped().Select("id", "username", "status", commonGroupCol).Where("id IN ?", userIDs)
 	if username != "" {
 		query = query.Where("username = ?", username)
 	}

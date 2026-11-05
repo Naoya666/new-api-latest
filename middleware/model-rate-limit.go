@@ -11,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/common/limiter"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting"
 
 	"github.com/gin-gonic/gin"
@@ -92,6 +93,7 @@ func redisRateLimitHandler(duration int64, totalMaxCount, successMaxCount int) g
 			return
 		}
 		if !allowed {
+			recordModelRPMRejection(c)
 			abortWithOpenAiMessage(c, http.StatusTooManyRequests, fmt.Sprintf("您已达到请求数限制：%d分钟内最多请求%d次", setting.ModelRequestRateLimitDurationMinutes, successMaxCount))
 			return
 		}
@@ -116,7 +118,9 @@ func redisRateLimitHandler(duration int64, totalMaxCount, successMaxCount int) g
 			}
 
 			if !allowed {
+				recordModelRPMRejection(c)
 				abortWithOpenAiMessage(c, http.StatusTooManyRequests, fmt.Sprintf("您已达到总请求数限制：%d分钟内最多请求%d次，包括失败次数，请检查您的请求是否正确", setting.ModelRequestRateLimitDurationMinutes, totalMaxCount))
+				return
 			}
 		}
 
@@ -141,6 +145,7 @@ func memoryRateLimitHandler(duration int64, totalMaxCount, successMaxCount int) 
 
 		// 1. 检查总请求数限制（当totalMaxCount为0时跳过）
 		if totalMaxCount > 0 && !inMemoryRateLimiter.Request(totalKey, totalMaxCount, duration) {
+			recordModelRPMRejection(c)
 			c.Status(http.StatusTooManyRequests)
 			c.Abort()
 			return
@@ -150,6 +155,7 @@ func memoryRateLimitHandler(duration int64, totalMaxCount, successMaxCount int) 
 		// 使用一个临时key来检查限制，这样可以避免实际记录
 		checkKey := successKey + "_check"
 		if !inMemoryRateLimiter.Request(checkKey, successMaxCount, duration) {
+			recordModelRPMRejection(c)
 			c.Status(http.StatusTooManyRequests)
 			c.Abort()
 			return
@@ -221,4 +227,18 @@ func rateLimitCapacity(count int, durationSeconds int64) int64 {
 		return math.MaxInt64
 	}
 	return c * durationSeconds
+}
+
+// Record only gateway model-request limits; upstream 429s carry no risk marker.
+func recordModelRPMRejection(c *gin.Context) {
+	userID := c.GetInt("id")
+	if userID <= 0 {
+		return
+	}
+	other := model.NewLogOther()
+	other.SetPublic("status_code", http.StatusTooManyRequests)
+	other.SetAdmin("risk_event", model.RiskEventRPM)
+	model.RecordErrorLog(c, userID, 0, c.GetString("model"), c.GetString("token_name"),
+		"new-api request rate limit exceeded", c.GetInt("token_id"), 0, false,
+		common.GetContextKeyString(c, constant.ContextKeyUserGroup), other)
 }

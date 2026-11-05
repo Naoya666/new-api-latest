@@ -17,12 +17,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { api } from '@/lib/api'
+import { requireServerSuccess } from '@/lib/server-error-message'
 
-import type { SuspiciousUsersParams, SuspiciousUsersResponse } from './types'
+import type {
+  IPInfo,
+  SuspiciousUsersParams,
+  SuspiciousUsersResponse,
+} from './types'
 
 export async function getSuspiciousUsers(
   params: SuspiciousUsersParams
 ): Promise<SuspiciousUsersResponse> {
   const response = await api.get('/api/risk/token-creations/users', { params })
   return response.data
+}
+
+export async function getIPInfo(ip: string): Promise<IPInfo> {
+  const response = await api.get('/api/risk/ip-info', { params: { ip } })
+  return requireServerSuccess(response.data).data as IPInfo
 }
