@@ -92,7 +92,8 @@ func GetSuspiciousTokenCreationUsers(c *gin.Context) {
 		"success": true,
 		"message": "",
 		"data": gin.H{
-			"partial": result.Partial, "log_limit": model.RiskLogLimit, "items": rows, "total": result.Total, "page": page, "page_size": pageSize,
+			// Keep legacy response fields; zero means no log-count limit.
+			"partial": result.Partial, "log_limit": 0, "items": rows, "total": result.Total, "page": page, "page_size": pageSize,
 			"cycle": window.Cycle, "cycle_start": window.Start, "cycle_end": window.End,
 			"start_timestamp": window.Start, "end_timestamp": window.End - 1,
 			"generated_at": result.GeneratedAt, "cache_ttl_seconds": int64(model.RiskAnalysisCacheTTL / time.Second),

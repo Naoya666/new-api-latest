@@ -13,8 +13,8 @@ import (
 
 const RiskAnalysisCacheTTL = time.Minute
 
-// Snapshots retain aggregates, not request logs or their JSON payloads. Four
-// windows and one active calculation bound per-process memory and database load.
+// Snapshots retain aggregates, not request logs or their JSON payloads.
+// Cache at most four windows and run only one calculation at a time.
 type suspiciousUserAnalysis struct {
 	Rows        []SuspiciousUserActivity
 	Partial     bool

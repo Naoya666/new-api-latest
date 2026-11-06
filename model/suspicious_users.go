@@ -8,9 +8,6 @@ import (
 	"github.com/QuantumNous/new-api/common"
 )
 
-// RiskLogLimit bounds interactive analysis. The response explicitly identifies
-// partial results rather than presenting this recent-log sample as a full cycle.
-const RiskLogLimit = 100000
 const RiskEventRPM = "newapi_rpm_limit"
 
 type RiskDimension struct {
@@ -241,13 +238,9 @@ func buildSuspiciousUserAnalysis(ctx context.Context, start, end int64) (*suspic
 	err = LOG_DB.WithContext(ctx).Model(&Log{}).
 		Select("user_id, created_at, type, ip, request_id, token_id, token_name, use_time, CASE WHEN type = ? THEN other ELSE '' END AS other", LogTypeError).
 		Where("created_at >= ? AND created_at < ? AND type IN ?", start, end, []int{LogTypeConsume, LogTypeError}).
-		Order("created_at DESC").Order("request_id DESC").Limit(RiskLogLimit + 1).Find(&logs).Error
+		Order("created_at DESC").Order("request_id DESC").Find(&logs).Error
 	if err != nil {
 		return nil, err
-	}
-	partial := len(logs) > RiskLogLimit
-	if partial {
-		logs = logs[:RiskLogLimit]
 	}
 	byUser := AggregateSuspiciousActivity(logs)
 	for _, item := range creation {
@@ -294,5 +287,5 @@ func buildSuspiciousUserAnalysis(ctx context.Context, start, end int64) (*suspic
 		}
 		return a.UserID - b.UserID
 	})
-	return &suspiciousUserAnalysis{Rows: rows, Partial: partial}, nil
+	return &suspiciousUserAnalysis{Rows: rows}, nil
 }

@@ -367,6 +367,31 @@ func TestSuspiciousActivityDatabases(t *testing.T) {
 			filtered, _, err = FindSuspiciousUsers(t.Context(), 200, 300, "", "", "")
 			require.NoError(t, err)
 			assert.Empty(t, filtered)
+
+			// More than the former global limit must not hide older activity,
+			// whether or not the administrator filters by username.
+			laterLogs := make([]Log, 100001)
+			for i := range laterLogs {
+				laterLogs[i] = Log{UserId: users[3].Id, Type: LogTypeConsume, CreatedAt: 120}
+			}
+			require.NoError(t, db.CreateInBatches(&laterLogs, 500).Error)
+			for _, username := range []string{"", "activity-only"} {
+				complete, partial, err := FindSuspiciousUsers(t.Context(), 100, 129, username, "", "")
+				require.NoError(t, err)
+				assert.False(t, partial)
+				index := slices.IndexFunc(complete, func(row SuspiciousUserActivity) bool { return row.UserID == users[0].Id })
+				require.NotEqual(t, -1, index, "older user activity must remain visible")
+				assert.Equal(t, 3, complete[index].RequestCount)
+				assert.EqualValues(t, 110, complete[index].FirstRequestAt)
+				assert.EqualValues(t, 112, complete[index].LastRequestAt)
+				if username == "" {
+					index = slices.IndexFunc(complete, func(row SuspiciousUserActivity) bool { return row.UserID == users[3].Id })
+					require.NotEqual(t, -1, index)
+					assert.Equal(t, 100002, complete[index].RequestCount)
+				} else {
+					assert.Len(t, complete, 1)
+				}
+			}
 		})
 	}
 }
