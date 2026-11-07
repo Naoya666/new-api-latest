@@ -139,6 +139,46 @@ function response(items: SuspiciousUser[], extra = {}) {
 }
 
 describe('risk evidence cards', () => {
+  it('displays STUN evidence separately from creation IP evidence with its source and family', async () => {
+    const evidence = {
+      masked_ip: '',
+      ip: '8.8.8.8',
+      distinct_user_count: 2,
+      user_token_count: 1,
+      total_token_count: 2,
+      first_created_at: 1700000000,
+      last_created_at: 1700000030,
+    }
+    const user = await renderRisk(
+      activity({
+        related_ips: [evidence],
+        stun_ips: [{ ...evidence, ip: '2001:4860::1234', family: 'ipv6' }],
+        dimensions: [
+          { key: 'stun_ipv6_users', value: 2, threshold: 2, points: 20 },
+        ],
+      })
+    )
+    await user.click(
+      await screen.findByRole('button', { name: 'View risk evidence' })
+    )
+    const creation = screen
+      .getByRole('heading', { name: /Related creation IPs/ })
+      .closest('section')
+    const stun = screen
+      .getByRole('heading', { name: /STUN IPs/ })
+      .closest('section')
+    if (!creation || !stun) throw new Error('Missing IP evidence sections')
+    expect(within(creation).getByText('8.8.8.8')).toBeVisible()
+    expect(
+      within(creation).queryByText('2001:4860::1234')
+    ).not.toBeInTheDocument()
+    expect(within(stun).getByText('2001:4860::1234')).toBeVisible()
+    expect(within(stun).getByText(/Browser-reported, unverified/)).toBeVisible()
+    expect(within(stun).getByText(/IPv6 ·/)).toBeVisible()
+    expect(screen.getByText('Accounts sharing a STUN IPv6')).toBeVisible()
+    expect(api.get).not.toHaveBeenCalled()
+  })
+
   it('shows coverage and risk reasons, and opens evidence with the keyboard', async () => {
     const user = await renderRisk(activity())
     const card = await screen.findByRole('article')

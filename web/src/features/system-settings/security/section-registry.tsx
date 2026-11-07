@@ -101,6 +101,9 @@ const SECURITY_SECTIONS = [
             settings['token_setting.periodic_expiration_enabled'],
           'token_setting.periodic_expiration_time':
             settings['token_setting.periodic_expiration_time'],
+          'token_setting.stun_ip_record_enabled':
+            settings['token_setting.stun_ip_record_enabled'],
+          'token_setting.stun_servers': settings['token_setting.stun_servers'],
           'token_setting.creation_ip_record_enabled':
             settings['token_setting.creation_ip_record_enabled'],
         }}

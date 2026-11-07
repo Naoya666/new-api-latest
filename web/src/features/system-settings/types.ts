@@ -428,6 +428,8 @@ export type SecuritySettings = {
   'token_setting.max_user_tokens': number
   'token_setting.periodic_expiration_enabled': boolean
   'token_setting.periodic_expiration_time': string
+  'token_setting.stun_ip_record_enabled': boolean
+  'token_setting.stun_servers': string
   'token_setting.creation_ip_record_enabled': boolean
 }
 

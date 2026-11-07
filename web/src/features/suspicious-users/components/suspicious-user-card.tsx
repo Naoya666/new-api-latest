@@ -39,6 +39,8 @@ export function SuspiciousUserCard(props: { user: SuspiciousUser }) {
   const user = props.user
   const labels: Record<RiskDimension['key'], string> = {
     creation_users: t('Accounts sharing a creation IP'),
+    stun_ipv4_users: t('Accounts sharing a STUN IPv4'),
+    stun_ipv6_users: t('Accounts sharing a STUN IPv6'),
     ip_count: t('API source IPs'),
     peak_ips: t('60s IP peak'),
     shared_ips: t('Shared API IPs'),
@@ -256,6 +258,56 @@ export function SuspiciousUserCard(props: { user: SuspiciousUser }) {
                   {!user.related_ips.length ? (
                     <p className='text-muted-foreground'>
                       {t('No shared creation IPs')}
+                    </p>
+                  ) : null}
+                </section>
+                <section className='min-w-0 space-y-2'>
+                  <h3 className='font-medium'>
+                    {t('STUN IPs')} · {t('Top 20')}
+                  </h3>
+                  <p className='text-muted-foreground text-xs'>
+                    {t(
+                      'Browser-reported, unverified. Only shared full addresses affect the score; IPv6 carries more weight.'
+                    )}
+                  </p>
+                  <p className='text-muted-foreground text-xs'>
+                    {t('Shared creation and STUN addresses are counted once.')}
+                  </p>
+                  <ul className='space-y-2'>
+                    {(user.stun_ips ?? []).map((ip) => (
+                      <IPEvidence
+                        key={ip.ip || ip.masked_ip}
+                        ip={ip.ip}
+                        maskedIP={ip.masked_ip}
+                      >
+                        {ip.family === 'ipv6' ? 'IPv6' : 'IPv4'} ·{' '}
+                        {t(
+                          '{{users}} users · {{userKeys}} keys for this user · {{totalKeys}} keys total',
+                          {
+                            users: ip.distinct_user_count,
+                            userKeys: ip.user_token_count,
+                            totalKeys: ip.total_token_count,
+                          }
+                        )}
+                        <span className='flex flex-wrap gap-2'>
+                          <TimestampCell
+                            timestamp={ip.first_created_at}
+                            format='absolute'
+                            justNowLabel={t('Just now')}
+                          />
+                          <span>→</span>
+                          <TimestampCell
+                            timestamp={ip.last_created_at}
+                            format='absolute'
+                            justNowLabel={t('Just now')}
+                          />
+                        </span>
+                      </IPEvidence>
+                    ))}
+                  </ul>
+                  {!user.stun_ips?.length ? (
+                    <p className='text-muted-foreground'>
+                      {t('No recorded STUN IPs')}
                     </p>
                   ) : null}
                 </section>

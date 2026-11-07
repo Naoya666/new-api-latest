@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 const { createInstance } = await import('i18next')
 const { I18nextProvider, initReactI18next } = await import('react-i18next')
@@ -47,7 +47,10 @@ const originalGet = apiClient.get
 const originalPost = apiClient.post
 let renderedDrawer: RenderedDrawer | null = null
 
-function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
+function installApiFixtures(
+  createdPayloads: Array<Record<string, unknown>>,
+  stunEnabled = false
+) {
   apiClient.get = async (url) => {
     switch (url) {
       case '/api/status':
@@ -62,6 +65,16 @@ function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
               auto: { desc: 'Automatic routing', ratio: 'auto' },
               default: { desc: 'Standard access', ratio: 1 },
               vip: { desc: 'Priority access', ratio: 2 },
+            },
+          },
+        }
+      case '/api/token/lifecycle':
+        return {
+          data: {
+            success: true,
+            data: {
+              stun_ip_record_enabled: stunEnabled,
+              stun_servers: ['stun:example.com:3478'],
             },
           },
         }
@@ -194,6 +207,7 @@ function selectComboboxOption(
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   apiClient.get = originalGet
   apiClient.post = originalPost
   localStorage.clear()
@@ -204,6 +218,42 @@ afterEach(() => {
 })
 
 describe('API keys mutate drawer Auto group integration', () => {
+  test('submits available STUN addresses without waiting for ICE completion', async () => {
+    const createdPayloads: Array<Record<string, unknown>> = []
+    let emitCandidate:
+      | ((candidate: Partial<RTCIceCandidate>) => void)
+      | undefined
+    const close = vi.fn()
+    vi.stubGlobal(
+      'RTCPeerConnection',
+      class {
+        onicecandidate:
+          | ((event: { candidate: Partial<RTCIceCandidate> }) => void)
+          | null = null
+        close = close
+        constructor() {
+          emitCandidate = (candidate) => this.onicecandidate?.({ candidate })
+        }
+        createDataChannel() {}
+        createOffer() {
+          return Promise.resolve({ type: 'offer', sdp: '' })
+        }
+        setLocalDescription() {
+          return Promise.resolve()
+        }
+      }
+    )
+    installApiFixtures(createdPayloads, true)
+    await renderCreateDrawer()
+    await waitFor(() => expect(emitCandidate).toBeDefined())
+    emitCandidate?.({ address: '2001:4860::1234', type: 'host' })
+    changeInput(getControlByLabel('Name'), 'network-probe')
+    fireEvent.click(findButton('Save changes', true))
+    await waitFor(() => expect(createdPayloads).toHaveLength(1))
+    expect(createdPayloads[0].stun_ips).toEqual(['2001:4860::1234'])
+    expect(close).toHaveBeenCalled()
+  })
+
   test('inherits the root Auto order and sends an empty override for every batch-created key', async () => {
     const createdPayloads: Array<Record<string, unknown>> = []
     installApiFixtures(createdPayloads)
@@ -234,6 +284,7 @@ describe('API keys mutate drawer Auto group integration', () => {
       expect(payload.group).toBe('auto')
       expect(payload.auto_groups).toEqual([])
       expect(payload.cross_group_retry).toBe(true)
+      expect(payload.stun_ips).toEqual([])
     }
   })
 

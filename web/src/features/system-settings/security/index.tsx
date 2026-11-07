@@ -45,6 +45,9 @@ const defaultSecuritySettings: SecuritySettings = {
   'token_setting.periodic_expiration_enabled': false,
   'token_setting.periodic_expiration_time': '12:00',
   'token_setting.creation_ip_record_enabled': false,
+  'token_setting.stun_ip_record_enabled': false,
+  'token_setting.stun_servers':
+    'stun:stun.chat.bilibili.com:3478\nstun:stun.l.google.com:19302',
 }
 
 export function SecuritySettings() {

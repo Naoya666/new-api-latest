@@ -3,6 +3,11 @@ package operation_setting
 import (
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/setting/config"
@@ -12,6 +17,8 @@ const TokenLifecycleTimezone = "Asia/Shanghai"
 
 // TokenSetting 令牌相关配置
 type TokenSetting struct {
+	StunIPRecordEnabled       bool   `json:"stun_ip_record_enabled"`
+	StunServers               string `json:"stun_servers"`
 	MaxUserTokens             int    `json:"max_user_tokens"`             // 每用户最大令牌数量
 	PeriodicExpirationEnabled bool   `json:"periodic_expiration_enabled"` // 是否定期失效用户 API 密钥
 	PeriodicExpirationTime    string `json:"periodic_expiration_time"`    // 北京时间 HH:mm
@@ -20,6 +27,7 @@ type TokenSetting struct {
 
 // 默认配置
 var tokenSetting = TokenSetting{
+	StunServers:               "stun:stun.chat.bilibili.com:3478\nstun:stun.l.google.com:19302",
 	MaxUserTokens:             1000, // 默认每用户最多 1000 个令牌
 	PeriodicExpirationEnabled: false,
 	PeriodicExpirationTime:    "12:00",
@@ -95,4 +103,42 @@ func TokenExpirationCycle(cycleDate string) (time.Time, time.Time, error) {
 	clock, _ := time.Parse("15:04", GetTokenSetting().PeriodicExpirationTime)
 	start := time.Date(date.Year(), date.Month(), date.Day(), clock.Hour(), clock.Minute(), 0, 0, location)
 	return start, start.AddDate(0, 0, 1), nil
+}
+
+// NormalizeStunServers accepts only bounded STUN endpoints, never credentials or TURN URLs.
+func NormalizeStunServers(value string) (string, error) {
+	if len(value) > 2048 {
+		return "", errors.New("STUN server list is too long")
+	}
+	servers := strings.Fields(value)
+	if len(servers) > 8 {
+		return "", errors.New("at most 8 STUN servers are allowed")
+	}
+	for _, server := range servers {
+		host, ok := strings.CutPrefix(server, "stun:")
+		if !ok || strings.ContainsAny(host, "/?#@\\") {
+			return "", errors.New("invalid STUN server URL")
+		}
+		parsed, err := url.Parse("stun://" + host)
+		if err != nil || parsed.Hostname() == "" || len(server) > 255 || strings.HasSuffix(host, ":") {
+			return "", errors.New("invalid STUN server URL")
+		}
+		hostname := parsed.Hostname()
+		if strings.ContainsAny(host, "[]") && net.ParseIP(hostname) == nil {
+			return "", errors.New("invalid STUN server IP")
+		}
+		if net.ParseIP(hostname) == nil {
+			valid, _ := regexp.MatchString(`^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.?$`, hostname)
+			if !valid {
+				return "", errors.New("invalid STUN server hostname")
+			}
+		}
+		if port := parsed.Port(); port != "" {
+			number, err := strconv.Atoi(port)
+			if err != nil || number < 1 || number > 65535 {
+				return "", errors.New("invalid STUN server port")
+			}
+		}
+	}
+	return strings.Join(servers, "\n"), nil
 }

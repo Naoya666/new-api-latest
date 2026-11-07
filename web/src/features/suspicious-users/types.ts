@@ -52,6 +52,7 @@ export interface SuspiciousUser {
   request_tokens: { id: number; name: string; requests: number }[]
   request_token_count: number
   related_ips: RelatedCreationIP[]
+  stun_ips?: (RelatedCreationIP & { family: 'ipv4' | 'ipv6' })[]
   token_count: number
   first_created_at: number
   last_created_at: number
@@ -94,6 +95,8 @@ export interface SuspiciousUsersParams {
 export interface RiskDimension {
   key:
     | 'creation_users'
+    | 'stun_ipv4_users'
+    | 'stun_ipv6_users'
     | 'ip_count'
     | 'peak_ips'
     | 'shared_ips'

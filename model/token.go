@@ -19,6 +19,7 @@ type Token struct {
 	Status             int            `json:"status" gorm:"default:1"`
 	Name               string         `json:"name" gorm:"index" `
 	CreatedTime        int64          `json:"created_time" gorm:"bigint"`
+	StunIPs            string         `json:"-" gorm:"type:text"`
 	CreatedIp          string         `json:"-" gorm:"type:varchar(45);index"`
 	AccessedTime       int64          `json:"accessed_time" gorm:"bigint"`
 	ExpiredTime        int64          `json:"expired_time" gorm:"bigint;default:-1"` // -1 means never expired

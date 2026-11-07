@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, KeyRound, Settings2, WalletCards } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { useForm, type SubmitErrorHandler } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -74,6 +74,7 @@ import {
   updateApiKey,
   getApiKey,
   getTokenAutoGroups,
+  getApiKeyLifecycle,
 } from '../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
 import {
@@ -83,6 +84,7 @@ import {
   transformFormDataToPayload,
   transformApiKeyToFormDefaults,
 } from '../lib'
+import { startStunProbe } from '../lib/stun-probe'
 import type { ApiKey } from '../types'
 import {
   ApiKeyGroupCombobox,
@@ -113,6 +115,25 @@ export function ApiKeysMutateDrawer({
     null
   )
   const defaultUseAutoGroup = status?.default_use_auto_group === true
+
+  const stunProbe = useRef<ReturnType<typeof startStunProbe> | null>(null)
+  const { data: lifecycle } = useQuery({
+    queryKey: ['api-key-lifecycle'],
+    queryFn: async () => requireServerSuccess(await getApiKeyLifecycle()),
+    enabled: open && !isUpdate,
+    staleTime: 0,
+    retry: false,
+    meta: { errorToast: false },
+  })
+  useEffect(() => {
+    if (!open || isUpdate || !lifecycle?.data?.stun_ip_record_enabled) return
+    const probe = startStunProbe(lifecycle.data.stun_servers ?? [])
+    stunProbe.current = probe
+    return () => {
+      probe.stop()
+      stunProbe.current = null
+    }
+  }, [open, isUpdate, lifecycle])
 
   // Fetch models
   const { data: modelsData } = useQuery({
@@ -298,6 +319,8 @@ export function ApiKeysMutateDrawer({
           handleServerError(result, t(ERROR_MESSAGES.UPDATE_FAILED))
         }
       } else {
+        const stunIPs = stunProbe.current?.getIPs() ?? []
+        stunProbe.current?.stop()
         // Create mode - handle batch creation
         const count = data.tokenCount || 1
         let successCount = 0
@@ -305,6 +328,7 @@ export function ApiKeysMutateDrawer({
         for (let i = 0; i < count; i++) {
           const result = await createApiKey({
             ...basePayload,
+            stun_ips: stunIPs,
             name:
               i === 0 && data.name
                 ? data.name

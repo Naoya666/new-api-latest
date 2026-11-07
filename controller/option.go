@@ -275,6 +275,13 @@ func UpdateOption(c *gin.Context) {
 			common.ApiErrorMsg(c, err.Error())
 			return
 		}
+	case "token_setting.stun_servers":
+		normalized, err := operation_setting.NormalizeStunServers(option.Value.(string))
+		if err != nil {
+			common.ApiErrorMsg(c, err.Error())
+			return
+		}
+		option.Value = normalized
 	case "token_setting.periodic_expiration_time":
 		option.Value = strings.TrimSpace(option.Value.(string))
 		if err := operation_setting.ValidatePeriodicExpirationTime(option.Value.(string)); err != nil {

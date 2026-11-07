@@ -37,6 +37,7 @@ func (input *tokenAutoGroupsInput) UnmarshalJSON(data []byte) error {
 type tokenRequest struct {
 	model.Token
 	AutoGroups tokenAutoGroupsInput `json:"auto_groups"`
+	StunIPs    any                  `json:"stun_ips"`
 }
 
 type tokenResponse struct {
@@ -355,6 +356,10 @@ func AddToken(c *gin.Context) {
 			cleanToken.CreatedIp = clientIP.String()
 		}
 	}
+	// Optional, untrusted browser telemetry must never prevent key creation.
+	if operation_setting.GetTokenSetting().StunIPRecordEnabled {
+		cleanToken.StunIPs = model.NormalizeStunIPs(request.StunIPs)
+	}
 	err = cleanToken.Insert()
 	if err != nil {
 		common.ApiError(c, err)
@@ -387,6 +392,8 @@ func GetTokenLifecycle(c *gin.Context) {
 			"current_boundary":           boundary.Unix(),
 			"next_expiration_time":       boundary.AddDate(0, 0, 1).Unix(),
 			"creation_ip_record_enabled": settings.CreationIPRecordEnabled,
+			"stun_ip_record_enabled":     settings.StunIPRecordEnabled,
+			"stun_servers":               strings.Fields(settings.StunServers),
 		},
 	})
 }

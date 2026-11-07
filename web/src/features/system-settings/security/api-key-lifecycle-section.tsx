@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 
 import {
   SettingsForm,
@@ -52,6 +53,8 @@ const createLifecycleSchema = (t: (key: string) => string) =>
         .string()
         .regex(/^([01]\d|2[0-3]):[0-5]\d$/, t('Time must use HH:mm format')),
       creation_ip_record_enabled: z.boolean(),
+      stun_ip_record_enabled: z.boolean(),
+      stun_servers: z.string().max(2048),
     }),
   })
 
@@ -59,6 +62,8 @@ type LifecycleFormValues = z.infer<ReturnType<typeof createLifecycleSchema>>
 type LifecycleOptionValues = {
   'token_setting.periodic_expiration_enabled': boolean
   'token_setting.periodic_expiration_time': string
+  'token_setting.stun_ip_record_enabled': boolean
+  'token_setting.stun_servers': string
   'token_setting.creation_ip_record_enabled': boolean
 }
 
@@ -69,6 +74,8 @@ function buildDefaults(values: LifecycleOptionValues): LifecycleFormValues {
         values['token_setting.periodic_expiration_enabled'],
       periodic_expiration_time:
         values['token_setting.periodic_expiration_time'],
+      stun_ip_record_enabled: values['token_setting.stun_ip_record_enabled'],
+      stun_servers: values['token_setting.stun_servers'],
       creation_ip_record_enabled:
         values['token_setting.creation_ip_record_enabled'],
     },
@@ -117,6 +124,9 @@ export function ApiKeyLifecycleSection(props: {
         values.token_setting.periodic_expiration_enabled,
       'token_setting.periodic_expiration_time':
         values.token_setting.periodic_expiration_time,
+      'token_setting.stun_ip_record_enabled':
+        values.token_setting.stun_ip_record_enabled,
+      'token_setting.stun_servers': values.token_setting.stun_servers,
       'token_setting.creation_ip_record_enabled':
         values.token_setting.creation_ip_record_enabled,
     }
@@ -206,6 +216,49 @@ export function ApiKeyLifecycleSection(props: {
                   />
                 </FormControl>
               </SettingsSwitchItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name='token_setting.stun_ip_record_enabled'
+            render={({ field }) => (
+              <SettingsSwitchItem>
+                <SettingsSwitchContent>
+                  <FormLabel>
+                    {t('Collect STUN IPs when creating API keys')}
+                  </FormLabel>
+                  <FormDescription>
+                    {t(
+                      'Best-effort browser network probing for administrator review. Missing results never block API key creation.'
+                    )}
+                  </FormDescription>
+                </SettingsSwitchContent>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+              </SettingsSwitchItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name='token_setting.stun_servers'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('STUN servers')}</FormLabel>
+                <FormControl>
+                  <Textarea {...field} rows={3} />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'One stun:host:port URL per line, up to 8 servers. IPv4 and IPv6 availability depends on the network and browser.'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
             )}
           />
 

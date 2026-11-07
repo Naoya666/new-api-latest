@@ -187,7 +187,7 @@ export function SuspiciousUsers() {
             <Alert>
               <AlertDescription>
                 {t(
-                  'Scores are investigation clues. Peaks use log completion times; RPM 429 counts start after this update. Shared IPs require at least three accounts.'
+                  'Scores are investigation clues. Peaks use log completion times; RPM 429 counts start after this update. Shared API IPs require three accounts; shared creation and STUN IPs require two.'
                 )}{' '}
                 {t(
                   'Score = sum of matched points, capped at 100. Low < 30, medium 30–59, high ≥ 60.'

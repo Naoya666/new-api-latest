@@ -80,6 +80,13 @@ func GetSuspiciousTokenCreationUsers(c *gin.Context) {
 				}
 			}
 		}
+		for index := range rows[rowIndex].StunIPs {
+			entry := &rows[rowIndex].StunIPs[index]
+			entry.MaskedIP = maskTokenCreationIP(entry.IP)
+			if c.Query("include_ip") != "true" {
+				entry.IP = ""
+			}
+		}
 		for ipIndex := range rows[rowIndex].RelatedIPs {
 			rows[rowIndex].RelatedIPs[ipIndex].MaskedIP = maskTokenCreationIP(rows[rowIndex].RelatedIPs[ipIndex].IP)
 			if c.Query("include_ip") != "true" {

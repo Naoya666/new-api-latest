@@ -68,6 +68,8 @@ export interface ApiKeyLifecycle {
   current_boundary: number
   next_expiration_time: number
   creation_ip_record_enabled: boolean
+  stun_ip_record_enabled?: boolean
+  stun_servers?: string[]
 }
 
 export interface GetApiKeysParams {
@@ -94,6 +96,7 @@ export interface SearchApiKeysParams {
 }
 
 export interface ApiKeyFormData {
+  stun_ips?: string[]
   name: string
   remain_quota: number
   expired_time: number

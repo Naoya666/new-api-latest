@@ -24,12 +24,26 @@ import (
 	"gorm.io/gorm"
 )
 
+// Token schema from v1.0.0-rc.37, before creation-network telemetry.
 type tokenLifecycleLegacyToken struct {
-	Id          int            `gorm:"primaryKey"`
-	UserId      int            `gorm:"index"`
-	Key         string         `gorm:"type:varchar(128);uniqueIndex"`
-	CreatedTime int64          `gorm:"bigint"`
-	DeletedAt   gorm.DeletedAt `gorm:"index"`
+	Id                 int            `json:"id"`
+	UserId             int            `json:"user_id" gorm:"index"`
+	Key                string         `json:"key" gorm:"type:varchar(128);uniqueIndex"`
+	Status             int            `json:"status" gorm:"default:1"`
+	Name               string         `json:"name" gorm:"index" `
+	CreatedTime        int64          `json:"created_time" gorm:"bigint"`
+	AccessedTime       int64          `json:"accessed_time" gorm:"bigint"`
+	ExpiredTime        int64          `json:"expired_time" gorm:"bigint;default:-1"` // -1 means never expired
+	RemainQuota        int            `json:"remain_quota" gorm:"default:0"`
+	UnlimitedQuota     bool           `json:"unlimited_quota"`
+	ModelLimitsEnabled bool           `json:"model_limits_enabled"`
+	ModelLimits        string         `json:"model_limits" gorm:"type:text"`
+	AllowIps           *string        `json:"allow_ips" gorm:"default:''"`
+	UsedQuota          int            `json:"used_quota" gorm:"default:0"` // used quota
+	Group              string         `json:"group" gorm:"default:''"`
+	CrossGroupRetry    bool           `json:"cross_group_retry"` // 跨分组重试，仅auto分组有效
+	AutoGroups         string         `json:"-" gorm:"type:text"`
+	DeletedAt          gorm.DeletedAt `gorm:"index"`
 }
 
 func (tokenLifecycleLegacyToken) TableName() string { return "tokens" }
@@ -73,6 +87,8 @@ func runTokenPeriodicExpirationAndRiskEvidence(t *testing.T, db *gorm.DB) {
 		require.NoError(t, DB.AutoMigrate(&Token{}))
 	}
 	assert.True(t, DB.Migrator().HasColumn(&Token{}, "CreatedIp"))
+	assert.True(t, DB.Migrator().HasColumn(&Token{}, "StunIPs"))
+	require.Error(t, DB.Create(&Token{Key: "legacy-preserved"}).Error, "migration must preserve unique token keys")
 	assert.True(t, DB.Migrator().HasIndex(&Token{}, "CreatedIp"))
 	var preserved Token
 	require.NoError(t, DB.Where(commonKeyCol+" = ?", "legacy-preserved").First(&preserved).Error)
@@ -303,7 +319,9 @@ func TestSuspiciousActivityDatabases(t *testing.T) {
 			t.Cleanup(func() { DB, LOG_DB, commonGroupCol, commonKeyCol = oldDB, oldLogDB, oldGroup, oldKey })
 			// Tests use disposable databases supplied through the TEST_* DSNs.
 			require.NoError(t, db.Migrator().DropTable(&Token{}, &User{}, &Log{}))
-			require.NoError(t, db.AutoMigrate(&User{}, &Token{}, &Log{}))
+			for range 2 {
+				require.NoError(t, db.AutoMigrate(&User{}, &Token{}, &Log{}))
+			}
 			var version string
 			query := "SELECT VERSION()"
 			if tc.name == "sqlite" {
@@ -367,6 +385,33 @@ func TestSuspiciousActivityDatabases(t *testing.T) {
 			filtered, _, err = FindSuspiciousUsers(t.Context(), 200, 300, "", "", "")
 			require.NoError(t, err)
 			assert.Empty(t, filtered)
+
+			stunTokens := []Token{
+				{UserId: users[1].Id, Key: "stun-one", CreatedTime: 400, CreatedIp: "8.8.8.8", StunIPs: "8.8.8.8,2001:4860::1234"},
+				{UserId: users[2].Id, Key: "stun-two", CreatedTime: 410, CreatedIp: "8.8.8.8", StunIPs: "8.8.8.8,2001:4860::1234"},
+				{UserId: users[1].Id, Key: "stun-repeat", CreatedTime: 420, StunIPs: "2001:4860::1234"},
+				{UserId: users[3].Id, Key: "stun-outside", CreatedTime: 430, StunIPs: "2001:4860::1234"},
+			}
+			require.NoError(t, db.Create(&stunTokens).Error)
+			require.NoError(t, db.Delete(&stunTokens[1]).Error)
+			stunRows, _, err := FindSuspiciousUsers(t.Context(), 400, 430, "", "2001:4860::1234", "")
+			require.NoError(t, err)
+			require.Len(t, stunRows, 2, "soft-deleted keys retain evidence; the end boundary stays exclusive")
+			for _, row := range stunRows {
+				assert.Equal(t, 30, row.Score, "IPv4 is counted once across creation and STUN; shared IPv6 adds 20")
+				require.Len(t, row.RelatedIPs, 1)
+				require.Len(t, row.StunIPs, 2)
+				assert.EqualValues(t, 2, row.StunIPs[0].DistinctUserCount)
+				serialized, err := common.Marshal(stunTokens[0])
+				require.NoError(t, err)
+				assert.NotContains(t, string(serialized), "stun_ips")
+				assert.NotContains(t, string(serialized), "2001:4860")
+			}
+			assert.EqualValues(t, 2, stunRows[0].StunIPs[0].UserTokenCount)
+			stunRows[0].StunIPs[0].IP = "masked"
+			again, _, err := FindSuspiciousUsers(t.Context(), 400, 430, "", "2001:4860::1234", "")
+			require.NoError(t, err)
+			assert.Equal(t, "2001:4860::1234", again[0].StunIPs[0].IP, "masking must not mutate cached evidence")
 
 			// More than the former global limit must not hide older activity,
 			// whether or not the administrator filters by username.
@@ -549,4 +594,44 @@ func TestSuspiciousUserPagesDoNotMutateCachedEvidence(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, empty.Items)
 	assert.Equal(t, 2, empty.Total)
+}
+
+func TestNormalizeStunIPs(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		value any
+		want  string
+	}{
+		{"omitted", nil, ""},
+		{"wrong shape", "8.8.8.8", ""},
+		{"invalid and local", []any{nil, 123, "bad", "127.0.0.1", "10.0.0.1", "::1", "fc00::1", "fe80::1", "224.0.0.1"}, ""},
+		{"canonical dual stack", []any{" 8.8.8.8 ", "::ffff:8.8.8.8", "2001:4860:0000::1234", "2001:4860::1234"}, "8.8.8.8,2001:4860::1234"},
+		{"eight address bound", []any{"8.8.8.1", "8.8.8.2", "8.8.8.3", "8.8.8.4", "8.8.8.5", "8.8.8.6", "8.8.8.7", "8.8.8.8", "8.8.8.9"}, "8.8.8.1,8.8.8.2,8.8.8.3,8.8.8.4,8.8.8.5,8.8.8.6,8.8.8.7,8.8.8.8"},
+	} {
+		t.Run(tc.name, func(t *testing.T) { assert.Equal(t, tc.want, NormalizeStunIPs(tc.value)) })
+	}
+}
+
+func TestStunServerConfiguration(t *testing.T) {
+	for _, value := range []string{"turn:example.com:3478", "stun:user@example.com:3478", "stun:example.com/path", "stun:example.com:0", "stun:example.com:65536", "stun:", "stun:example.com:", "stun:[not-ip]:3478", "stun:2001:4860::1", strings.Repeat("stun:example.com\n", 9)} {
+		_, err := operation_setting.NormalizeStunServers(value)
+		assert.Error(t, err, value)
+	}
+	got, err := operation_setting.NormalizeStunServers(" stun:example.com:3478 \n stun:[2001:4860::1]:3478 ")
+	require.NoError(t, err)
+	assert.Equal(t, "stun:example.com:3478\nstun:[2001:4860::1]:3478", got)
+}
+
+func TestStunRiskWeights(t *testing.T) {
+	for _, tc := range []struct {
+		family string
+		users  int64
+		points int
+	}{
+		{"ipv4", 1, 0}, {"ipv6", 1, 0}, {"ipv4", 2, 10}, {"ipv6", 2, 20},
+	} {
+		row := &SuspiciousUserActivity{StunIPs: []StunIPEvidence{{Family: tc.family, SuspiciousTokenCreationEvidence: SuspiciousTokenCreationEvidence{IP: "address", DistinctUserCount: tc.users}}}}
+		ScoreSuspiciousActivity(row)
+		assert.Equal(t, tc.points, row.Score)
+	}
 }

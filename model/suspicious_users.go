@@ -32,6 +32,7 @@ type RequestTokenEvidence struct {
 
 type SuspiciousUserActivity struct {
 	SuspiciousTokenCreationUser
+	StunIPs            []StunIPEvidence       `json:"stun_ips"`
 	Score              int                    `json:"score"`
 	Dimensions         []RiskDimension        `json:"dimensions"`
 	RequestCount       int                    `json:"request_count"`
@@ -199,17 +200,39 @@ func AggregateSuspiciousActivity(logs []Log) map[int]*SuspiciousUserActivity {
 // ScoreSuspiciousActivity exposes the exact thresholds and additive points so
 // an administrator can audit the score. Network-provider labels do not score.
 func ScoreSuspiciousActivity(row *SuspiciousUserActivity) {
-	creationUsers := 0
+	creationUsers, uncoveredCreationUsers := 0, 0
+	stunV4Users, stunV6Users := 0, 0
+	sharedStun := make(map[string]bool)
+	for _, ip := range row.StunIPs {
+		if ip.DistinctUserCount < 2 {
+			continue
+		}
+		sharedStun[ip.IP] = true
+		if ip.Family == "ipv6" {
+			stunV6Users = max(stunV6Users, int(ip.DistinctUserCount))
+		} else {
+			stunV4Users = max(stunV4Users, int(ip.DistinctUserCount))
+		}
+	}
 	for _, ip := range row.RelatedIPs {
 		creationUsers = max(creationUsers, int(ip.DistinctUserCount))
+		if !sharedStun[ip.IP] {
+			uncoveredCreationUsers = max(uncoveredCreationUsers, int(ip.DistinctUserCount))
+		}
 	}
 	dimensions := []RiskDimension{
 		{Key: "creation_users", Value: creationUsers, Threshold: 2, Points: 10},
+		{Key: "stun_ipv4_users", Value: stunV4Users, Threshold: 2, Points: 10},
+		{Key: "stun_ipv6_users", Value: stunV6Users, Threshold: 2, Points: 20},
 		{Key: "ip_count", Value: row.IPCount, Threshold: 10, Points: 20},
 		{Key: "peak_ips", Value: row.PeakIPs, Threshold: 3, Points: 25},
 		{Key: "shared_ips", Value: row.SharedIPCount, Threshold: 1, Points: 20},
 		{Key: "peak_requests", Value: row.PeakRequests, Threshold: 60, Points: 10},
 		{Key: "rpm_rejects", Value: row.RPMRejects, Threshold: 1, Points: 25},
+	}
+	// Keep the observed count accurate while preventing duplicate source points.
+	if uncoveredCreationUsers < 2 {
+		dimensions[0].Points = 0
 	}
 	row.Score = 0
 	row.Dimensions = dimensions
@@ -248,6 +271,16 @@ func buildSuspiciousUserAnalysis(ctx context.Context, start, end int64) (*suspic
 			byUser[item.UserID] = &SuspiciousUserActivity{RequestIPs: []RequestIPEvidence{}, RequestTokens: []RequestTokenEvidence{}}
 		}
 		byUser[item.UserID].SuspiciousTokenCreationUser = item
+	}
+	stun, err := findTokenStunEvidence(ctx, start, end)
+	if err != nil {
+		return nil, err
+	}
+	for userID, evidence := range stun {
+		if byUser[userID] == nil {
+			byUser[userID] = &SuspiciousUserActivity{SuspiciousTokenCreationUser: SuspiciousTokenCreationUser{UserID: userID, RelatedIPs: []SuspiciousTokenCreationEvidence{}}, RequestIPs: []RequestIPEvidence{}, RequestTokens: []RequestTokenEvidence{}}
+		}
+		byUser[userID].StunIPs = evidence
 	}
 	ids := make([]int, 0, len(byUser))
 	for id, row := range byUser {

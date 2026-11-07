@@ -165,7 +165,7 @@ func FindSuspiciousUsersPage(ctx context.Context, query SuspiciousUsersQuery) (S
 				continue
 			}
 			if query.IP != "" {
-				matched := slices.ContainsFunc(row.RequestIPs, func(entry RequestIPEvidence) bool { return entry.IP == query.IP }) ||
+				matched := slices.ContainsFunc(row.StunIPs, func(entry StunIPEvidence) bool { return entry.IP == query.IP }) || slices.ContainsFunc(row.RequestIPs, func(entry RequestIPEvidence) bool { return entry.IP == query.IP }) ||
 					slices.ContainsFunc(row.RelatedIPs, func(entry SuspiciousTokenCreationEvidence) bool { return entry.IP == query.IP })
 				if !matched {
 					continue
@@ -182,6 +182,7 @@ func FindSuspiciousUsersPage(ctx context.Context, query SuspiciousUsersQuery) (S
 		// masks IPs in place, and concurrent requests may ask for unmasked evidence.
 		row.Dimensions = slices.Clone(row.Dimensions)
 		row.RelatedIPs = slices.Clone(row.RelatedIPs)
+		row.StunIPs = append([]StunIPEvidence{}, row.StunIPs[:min(20, len(row.StunIPs))]...)
 		row.RequestIPs = slices.Clone(row.RequestIPs[:min(20, len(row.RequestIPs))])
 		row.SharedIPs = slices.Clone(row.SharedIPs[:min(20, len(row.SharedIPs))])
 		row.RequestTokens = slices.Clone(row.RequestTokens[:min(20, len(row.RequestTokens))])
