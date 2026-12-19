@@ -19,9 +19,9 @@
 - 公益站现有名称为“刻の終着駅”。站点名称与标题继续由管理员后台设置，并沿用现有配置读取机制；正式代码不硬编码“刻の終着駅”或主题名称。“春日”“夜樱”仅指视觉主题，不是站点的新名称。
 - 保留 new-api 与 QuantumNous 的项目标识、归属和版权信息。
 
-参考 CG：[原始地址](https://cloudflare-imgbed-cly.pages.dev/file/src/1790002240648_1.webp)。离线预览副本位于 `assets/night-sakura.webp`。
+参考 CG 离线预览副本位于 `assets/night-sakura.webp`。
 
-春日 CG：[原始地址](https://cloudflare-imgbed-cly.pages.dev/file/src/1791025094644_10.webp)。离线预览副本位于 `assets/spring-sakura.webp`。
+春日 CG 离线预览副本位于 `assets/spring-sakura.webp`。
 
 ## 2. 台词与放置方式
 
